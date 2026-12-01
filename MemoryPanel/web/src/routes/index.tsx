@@ -8,11 +8,11 @@
  * 仅保留 wiki（文档）和 code（代码库）能力。
  */
 import { createHashRouter, type RouteObject } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { ConsoleLayout } from '@/layouts/ConsoleLayout';
 import { WikiPage } from '@/pages/wiki/WikiPage';
 import { CodePage } from '@/pages/code/CodePage';
 import { MembersPage } from '@/pages/team/MembersPage';
-import { AgentsPage } from '@/pages/team/AgentsPage';
 import { ApiKeysPage } from '@/pages/team/ApiKeysPage';
 
 export const routes: RouteObject[] = [
@@ -24,7 +24,7 @@ export const routes: RouteObject[] = [
       { path: 'wiki', element: <WikiPage /> },
       { path: 'code', element: <CodePage /> },
       { path: 'team/members', element: <MembersPage /> },
-      { path: 'team/agents', element: <AgentsPage /> },
+      { path: 'team/agents', element: <Navigate to="/team/members" replace /> },
       { path: 'team/api-keys', element: <ApiKeysPage /> },
     ],
   },

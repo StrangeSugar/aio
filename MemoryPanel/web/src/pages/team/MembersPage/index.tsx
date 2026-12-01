@@ -12,7 +12,6 @@ export function MembersPage() {
       currentUser={auth.user_id}
       instanceId={auth.instance_id}
       isAdmin={role === 'admin'}
-      section="members"
     />
   );
 }

@@ -10,7 +10,6 @@
 import { useTranslation } from 'react-i18next';
 import {
   UserIcon,
-  UsergroupIcon,
   LockOnIcon,
   BooksIcon,
   CodeIcon,
@@ -20,7 +19,6 @@ export type PageId =
   | 'wiki'
   | 'code'
   | 'team_members'
-  | 'team_agents'
   | 'api_keys';
 
 /** 页面元数据 */
@@ -41,7 +39,6 @@ export function usePageMeta(): Record<PageId, PageMeta> {
     wiki:            { id: 'wiki',            label: t('menu.wiki'), desc: t('menu.desc.wiki'), group: t('menu.group.assets'), order: 2 },
     code:            { id: 'code',            label: t('menu.code'), desc: t('menu.desc.code'), group: t('menu.group.assets'), order: 3 },
     team_members:    { id: 'team_members',    label: t('menu.team_members'), desc: t('menu.desc.team_members'), group: t('menu.group.organization'), order: 0 },
-    team_agents:     { id: 'team_agents',     label: t('menu.team_agents'), desc: t('menu.desc.team_agents'), group: t('menu.group.organization'), order: 1 },
     api_keys:        { id: 'api_keys',        label: t('menu.api_keys'), desc: t('menu.desc.api_keys'), group: t('menu.group.organization'), order: 2 },
   };
 }
@@ -52,7 +49,6 @@ export const GROUP_ORDER_KEYS = ['organization', 'assets'] as const;
 /** 每个页面在侧边栏菜单中的图标（Tea 官方图标，size 16） */
 export const ITEM_ICON: Record<PageId, JSX.Element> = {
   team_members: <UserIcon size={16} />,
-  team_agents: <UsergroupIcon size={16} />,
   api_keys: <LockOnIcon size={16} />,
   wiki: <BooksIcon size={16} />,
   code: <CodeIcon size={16} />,

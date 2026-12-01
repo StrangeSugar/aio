@@ -11,8 +11,7 @@ export const enUS = {
   'menu.skills': 'Skills',
   'menu.chat_memory': 'Chat_Memory',
   'menu.team_members': 'Members',
-  'menu.team_agents': 'Agents',
-  'menu.api_keys': 'API Key',
+  'menu.api_keys': 'Access Keys',
   'menu.group.workbench': 'Workbench',
   'menu.group.organization': 'Organization',
   'menu.group.assets': 'Asset Management',
@@ -22,8 +21,7 @@ export const enUS = {
   'menu.desc.skills': 'All / team pool / agent assets',
   'menu.desc.chat_memory': 'L0–L3 layered memory assets',
   'menu.desc.team_members': 'Team members / users / roles',
-  'menu.desc.team_agents': 'Agent / scope / fixed assets',
-  'menu.desc.api_keys': 'Manage your API keys for external clients',
+  'menu.desc.api_keys': 'Access keys for Panel login and external clients (not LLM API keys)',
 
   // ===== GlobalHeader =====
   'header.sync': 'Live Sync',
@@ -64,7 +62,7 @@ export const enUS = {
   // ===== LoginGate =====
   'login.welcome': 'Welcome Back',
   'login.subtitle': 'Please select a memory instance and enter your user_key to log in.',
-  'login.tagline': 'Centrally manage Agent memory, skills, and knowledge assets',
+  'login.tagline': 'Centrally manage your team Wiki and CodeGraph knowledge assets',
   'login.placeholder.instance': 'Loading memory instances…',
   'login.placeholder.instanceError': 'Load failed, please refresh and retry',
   'login.placeholder.userKey': 'user_key, e.g. sk-mem-xxxxxxxxxxxxxxxx',
@@ -1034,9 +1032,9 @@ export const enUS = {
   'assetScope.option.private': 'Private',
 
   // ===== ApiKeyPanel =====
-  'apiKey.title': 'User_Key Management',
+  'apiKey.title': 'Access Key Management',
   'apiKey.desc':
-    'Manage your User Keys for external client access (e.g. CodeBuddy / ClaudeCode CLI).',
+    'Manage access keys for Panel login and external clients; configure LLM API keys in server environment variables.',
   'apiKey.create': 'New Key',
   'apiKey.fresh.desc':
     'Here is the full Key for {{keyId}} (shown only once. Please copy and save it securely immediately. You will not be able to view it again after closing):',
@@ -1068,8 +1066,7 @@ export const enUS = {
     'Expose Knowledge Service knowledge query tools to LLM agents via MCP (Model Context Protocol). Two ways: ' +
     '1) HTTP remote access (recommended — no download, no local node, just a URL in your client); ' +
     '2) curl the single-file server and run it with node (fallback for clients without HTTP MCP support). ' +
-    'TDAI_USER_KEY is a User_Key created on this page; TDAI_TEAM_ID is the current team; ' +
-    'TDAI_AGENT_ID is optional (restricts to knowledge bound to that agent).',
+    'TDAI_USER_KEY is an access key created on this page; TDAI_TEAM_ID is the current team; knowledge assets are shared across the team.',
   'apiKey.mcp.httpLabel': 'Option 1 (recommended): HTTP remote access (no download)',
   'apiKey.mcp.httpHint':
     'The client connects to the MCP service by URL — no file download or dependency install needed. ' +

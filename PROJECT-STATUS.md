@@ -4,19 +4,19 @@
 
 ## 一、项目定位
 
-Agent 记忆系统 monorepo，为 LLM Agent 提供记忆与知识服务。包含 5 个服务 + 1 个 MCP 服务端。
+Agent 知识台 monorepo，为 LLM Agent 提供 CodeGraph / Wiki 知识服务。AIO 包含 4 个服务 + 1 个 MCP 服务端。
 
 | 服务 | 端口 | 职责 |
 |---|---|---|
-| **MemoryCore** | 8420 | 内核网关，SQLite 元数据（team/user/agent/key） |
-| **MemoryProxy** | 8096 | LLM 代理网关（协议不变、改 base URL 即接入，不走 MCP） |
+| **MemoryCore** | 8420 | 内核网关，SQLite 元数据（team/user/key） |
+| **MemoryProxy** | 8096 | LLM 代理网关（代码保留；AIO 默认不启动） |
 | **MemoryKnowledge (KS)** | 8421/8424 | Wiki（FTS5 + 知识图谱）+ Code-Graph（符号/调用索引） |
 | **MemoryPanel** | 8125 | 管控面后端 + Web 前端（nginx 托管，80 端口） |
-| **MCP Server** | — | stdio 知识查询工具，HTTP 转发到 KS `/v3` |
+| **MCP Server** | — | 知识查询工具，HTTP 转发到 KS `/v3` |
 
 ### MCP 源码（MemoryKnowledge/src/mcp/）
 
-- `tools.ts`：12 个只读查询工具（`list_assets` + 8 个 code-* + 4 个 wiki-*），管理操作不暴露
+- `tools.ts`：13 个只读查询工具（`list_assets` + 8 个 code-* + 4 个 wiki-*），管理操作不暴露
 - `http-client.ts`：`callApi()` 把工具参数 POST 到 `${baseUrl}/v3${endpoint}`
 - `server.ts`：`@modelcontextprotocol/sdk` 的 `Server` + `StdioServerTransport`，处理 `ListTools` / `CallTool`
 
@@ -28,7 +28,6 @@ Agent 记忆系统 monorepo，为 LLM Agent 提供记忆与知识服务。包含
 | `TDAI_SERVICE_ID` | → `x-tdai-service-id`（实例隔离，AIO 下为 `default`） |
 | `TDAI_TEAM_ID` | → `list_assets` 的 body.team_id（**填当前团队 team-xxx**，不是 instance id） |
 | `TDAI_USER_KEY` | → `x-tdai-user-key`（用户认证，本页创建的 User_Key） |
-| `TDAI_AGENT_ID` | → `x-tdai-agent-id`（可选，按 agent 过滤） |
 
 ### 并行机制（非 MCP）
 
@@ -36,11 +35,11 @@ KS 另有 `POST /v3/tools/list` + `/v3/tools/call` 裸 HTTP 工具自发现（�
 
 ## 二、部署形态（AIO 单体容器）
 
-本机运行 **`tdai-aio`** 容器（镜像 `agentmemory/aio:latest`），一个容器跑全部 5 个服务 + nginx，由仓库根 **`Dockerfile.aio`**（git 未跟踪）构建。
+本机运行 **`tdai-aio`** 容器（镜像 `agentmemory/aio:latest`），一个容器跑 4 个服务 + nginx，由仓库根 **`Dockerfile.aio`**（git 未跟踪）构建。
 
 ### 容器配置（2026-08-22 重建）
 
-- **端口**：80 / 8096 / 8125 / 8420 / 8424
+- **端口**：80 / 8125 / 8420 / 8424
 - **挂载**：
   - `C:\Users\Administrator\Desktop\aio-config` → `/opt/panel/config`（`metadata-instances.json`）
   - 卷 `tdai-aio-data` → `/data`（全部业务数据）
@@ -59,7 +58,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
 
 **方式一：远程 HTTP MCP（streamable HTTP，推荐，无需下载）**
 
-容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），认证头（`x-tdai-service-id` / `x-tdai-team-id` / `x-tdai-user-key` / `x-tdai-agent-id`）按会话捕获并透传到 KS `/v3`。
+容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），认证头（`x-tdai-service-id` / `x-tdai-team-id` / `x-tdai-user-key`）按会话捕获并透传到 KS `/v3`。
 
 ```json
 {
@@ -67,7 +66,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
     "tdai-knowledge": {
       "type": "http",
       "url": "http://<host>/mcp-http",
-      "headers": { "x-tdai-service-id": "<instance-id>", "x-tdai-team-id": "<team-id>", "x-tdai-user-key": "<user-key>", "x-tdai-agent-id": "<agent-id>" }
+      "headers": { "x-tdai-service-id": "<instance-id>", "x-tdai-team-id": "<team-id>", "x-tdai-user-key": "<user-key>" }
     }
   }
 }
@@ -75,7 +74,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
 
 **方式二：curl 单文件 + node 本地运行（备选，兼容不支持 HTTP MCP 的客户端）**
 
-镜像内置 560KB standalone 单文件（与仓库根 `mcp-server/dist/mcp-server.standalone.mjs` MD5 一致 `7a00ade48dad4528334a4c9bd83909b4`）→ 用户 `curl http://<host>/mcp/server.mjs` 下载 → 本地 `node server.mjs` 以 **stdio** 拉起 → HTTP 回连 KS `/v3`。实测 stdio 握手 + 12 工具全部正常。
+镜像内置 560KB standalone 单文件（与仓库根 `mcp-server/dist/mcp-server.standalone.mjs` MD5 一致 `7a00ade48dad4528334a4c9bd83909b4`）→ 用户 `curl http://<host>/mcp/server.mjs` 下载 → 本地 `node server.mjs` 以 **stdio** 拉起 → HTTP 回连 KS `/v3`。实测 stdio 握手 + 13 工具全部正常。
 
 ## 三、MCP 接入指引改造（2026-08-22）
 
@@ -113,7 +112,7 @@ docker build -t agentmemory/aio:latest -f Dockerfile.aio .
 # 3. 重新部署（沿用原配置）
 docker rm -f tdai-aio
 docker run -d --name tdai-aio \
-  -p 80:80 -p 8096:8096 -p 8125:8125 -p 8420:8420 -p 8424:8424 \
+  -p 80:80 -p 8125:8125 -p 8420:8420 -p 8424:8424 \
   -v "C:\Users\Administrator\Desktop\aio-config:/opt/panel/config" \
   -v tdai-aio-data:/data \
   -e LLM_MODE=custom -e LLM_PROTOCOL=openai -e LLM_PROVIDER=custom \
@@ -127,7 +126,7 @@ docker run -d --name tdai-aio \
 ### 部署验证结果（全部通过）
 
 - 容器 `Up (healthy)`，健康检查在容器内全通
-- 对外服务：80 / 8125 / 8424 / 8096 宿主机可访问
+- 对外服务：80 / 8125 / 8424 宿主机可访问
 - `/mcp/server.mjs`：HTTP 200，560526 字节，MD5 未变
 - 新 bundle `main-D_24Sk0b.js` 已部署，新文案「第 1 步：下载 MCP 服务端」已在产物中
 
@@ -135,5 +134,5 @@ docker run -d --name tdai-aio \
 
 1. **8420（MemoryCore）宿主机不可达**：容器内只监听 `127.0.0.1:8420`，发布端口对外无效（原有行为，非本次引入）；容器内健康检查正常。
 2. **部署文件已纳入 git**：`Dockerfile.aio`、`deploy/README.md`、`deploy/docker-compose.prod.yml`、`run-aio.sh`、`mcp-server/`、`deploy/mcp-server/`（现仅剩 `package.json`）均已跟踪；仍未跟踪、需要备份或重新构建的是 `mcp-server/dist/`（含 `/mcp/server.mjs` 分发的 standalone 单文件产物）。
-3. **AIO 数据**全部在卷 `tdai-aio-data` 中（`/data`：knowledge SQLite + wiki + code-graph、MemoryCore metadata.db、proxy db、日志）。
+3. **AIO 数据**全部在卷 `tdai-aio-data` 中（`/data`：knowledge SQLite + wiki + code-graph、MemoryCore metadata.db、日志）。
 4. **`opencode.json` 已从仓库移除**（`5cc6146`）：仓库根的 OpenCode MCP 配置含真实 user_key，不再入库，需要时用**不被 git 跟踪**的文件或系统环境变量重建（指向 `mcp-server`，`KNOWLEDGE_API_URL=http://localhost:8424`）。

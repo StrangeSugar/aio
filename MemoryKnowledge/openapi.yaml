@@ -794,8 +794,6 @@ components:
           description: Team ID (required for create/list)
         user_id:
           type: string
-        agent_id:
-          type: string
         task_id:
           type: string
 

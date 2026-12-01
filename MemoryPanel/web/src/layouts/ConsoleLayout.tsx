@@ -22,7 +22,6 @@ const PATH_TO_PAGE: Record<string, PageId> = {
   '/wiki': 'wiki',
   '/code': 'code',
   '/team/members': 'team_members',
-  '/team/agents': 'team_agents',
   '/team/api-keys': 'api_keys',
 };
 
@@ -37,7 +36,7 @@ function legacyHashToPath(): string | null {
   if (!leaf) return null;
   if (leaf === 'wiki') return '/wiki';
   if (leaf === 'code') return '/code';
-  if (leaf === 'agents' || leaf === 'team_agents') return '/team/agents';
+  if (leaf === 'agents' || leaf === 'team_agents') return '/team/members';
   if (leaf === 'team' || leaf === 'members' || leaf === 'team_members') return '/team/members';
   if (leaf === 'api_keys' || leaf === 'apikey' || leaf === 'api-keys') return '/team/api-keys';
   return null;

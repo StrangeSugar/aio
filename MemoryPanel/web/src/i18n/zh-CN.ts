@@ -11,8 +11,7 @@ export const zhCN = {
   'menu.skills': 'Skill 技能',
   'menu.chat_memory': 'Chat_Memory',
   'menu.team_members': '成员管理',
-  'menu.team_agents': 'Agents 管理',
-  'menu.api_keys': 'API Key',
+  'menu.api_keys': '访问密钥',
   'menu.group.workbench': '工作台',
   'menu.group.organization': '组织与权限',
   'menu.group.assets': '资产管理',
@@ -22,8 +21,7 @@ export const zhCN = {
   'menu.desc.skills': '全部 / 团队池 / Agent 资产',
   'menu.desc.chat_memory': 'L0–L3 分层记忆资产',
   'menu.desc.team_members': 'Team 成员 / 用户 / 角色',
-  'menu.desc.team_agents': 'Agent / 可配置范围 / 固定资产',
-  'menu.desc.api_keys': '管理你的 API Key，用于外部客户端接入',
+  'menu.desc.api_keys': '用于登录 Panel 和外部客户端接入的访问密钥（不是大模型 API Key）',
 
   // ===== GlobalHeader =====
   'header.sync': '实时同步',
@@ -62,7 +60,7 @@ export const zhCN = {
   // ===== LoginGate =====
   'login.welcome': '欢迎回来',
   'login.subtitle': '请选择记忆实例并输入你的 user_key 登录。',
-  'login.tagline': '集中管理 Agent 的记忆、技能与知识资产',
+  'login.tagline': '集中管理团队的 Wiki 与 CodeGraph 知识资产',
   'login.placeholder.instance': '加载记忆实例中…',
   'login.placeholder.instanceError': '加载失败，请刷新重试',
   'login.placeholder.userKey': 'user_key，如 sk-mem-xxxxxxxxxxxxxxxx',
@@ -1002,8 +1000,8 @@ export const zhCN = {
   'assetScope.option.private': '仅自己私有',
 
   // ===== ApiKeyPanel =====
-  'apiKey.title': 'User_Key 管理',
-  'apiKey.desc': '管理你的 User Key，用于外部客户端接入（如 CodeBuddy / ClaudeCode CLI）。',
+  'apiKey.title': '访问密钥管理',
+  'apiKey.desc': '管理登录 Panel 和外部客户端接入用的访问密钥；大模型 API Key 请在服务端环境变量中配置。',
   'apiKey.create': '新建 Key',
   'apiKey.fresh.desc':
     '以下是 {{keyId}} 的完整 Key（仅展示这一次，请立即复制并安全保存；关闭后将无法再次查看明文）：',
@@ -1034,7 +1032,7 @@ export const zhCN = {
     '通过 MCP (Model Context Protocol) 将 Knowledge Service 的知识查询工具暴露给 LLM agent。两种接入方式：' +
     '① HTTP 远程接入（推荐，无需下载、无需本地 node，直接在客户端配置 URL）；' +
     '② curl 下载单文件 + node 本地运行（备选，兼容不支持 HTTP MCP 的客户端）。' +
-    'TDAI_USER_KEY 填本页创建的 User_Key，TDAI_TEAM_ID 为当前团队，TDAI_AGENT_ID 可选（限制只访问该 agent 挂载的知识）。',
+    'TDAI_USER_KEY 填本页创建的访问密钥，TDAI_TEAM_ID 为当前团队；知识资产按团队共享。',
   'apiKey.mcp.httpLabel': '方式一（推荐）：HTTP 远程接入（无需下载）',
   'apiKey.mcp.httpHint':
     '客户端通过 URL 直连 MCP 服务，无需下载文件或安装依赖。注意：各客户端 HTTP MCP 配置写法略有差异（Claude Code / Cursor 用 type:http + headers；OpenCode 用 type:remote），请按需调整。',

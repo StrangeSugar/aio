@@ -4,7 +4,7 @@ import './asset-page-header.css';
 
 interface AssetPageHeaderProps {
   title: string;
-  scope: ReactNode;
+  scope?: ReactNode;
   agent?: ReactNode;
   actions?: ReactNode;
   subtitle?: ReactNode;
@@ -23,10 +23,12 @@ export function AssetPageHeader({ title, scope, agent, actions, subtitle }: Asse
         <div className="_asset-page-header-main">
           <h2 className="_asset-page-header-title">{title}</h2>
           <div className="_asset-page-header-right">
-            <div className="_asset-page-header-filters">
-              {scope}
-              {agent}
-            </div>
+            {(scope || agent) && (
+              <div className="_asset-page-header-filters">
+                {scope}
+                {agent}
+              </div>
+            )}
             {actions && <div className="_asset-page-header-actions">{actions}</div>}
           </div>
         </div>

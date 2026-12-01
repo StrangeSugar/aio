@@ -52,6 +52,6 @@ export function loadPanelConfig(): PanelConfig {
       authToken: env('KNOWLEDGE_AUTH_TOKEN', ''),
       timeoutMs: envInt('KNOWLEDGE_TIMEOUT_MS', 15_000),
     },
-    metaProxyUrl: env('META_PROXY_URL', 'http://127.0.0.1:8096'),
+    metaProxyUrl: env('META_PROXY_URL', 'http://127.0.0.1:8420'),
   };
 }

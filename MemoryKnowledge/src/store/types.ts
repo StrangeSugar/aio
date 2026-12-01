@@ -69,7 +69,6 @@ export interface CreateCodeGraphInput {
   password?: string;
   owner_user_id?: string;
   user_id?: string;
-  agent_id?: string;
   task_id?: string;
   visibility?: string;
   service_url?: string;
@@ -129,7 +128,6 @@ export interface CreateWikiInput {
   source_url?: string;
   owner_user_id?: string;
   user_id?: string;
-  agent_id?: string;
   task_id?: string;
   visibility?: string;
   service_url?: string;

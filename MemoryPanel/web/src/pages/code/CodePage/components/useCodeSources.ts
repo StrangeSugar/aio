@@ -5,14 +5,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { knowledgeApi, type CodeGraphDetail } from '@/lib/knowledge-api';
-import { useTeams, useAgents } from '@/services';
+import { useTeams } from '@/services';
 import { readAuth } from '@/components/LoginGate';
 import { tea } from '@/lib/tea-bridge';
 import {
   isValidGitHttpUrl,
   isValidGitBranchName,
   formatRepoName,
-  type ScopeTab,
   type StatusFilter,
   type SubView,
   type ViewMode,
@@ -22,8 +21,6 @@ export function useCodeSources() {
   const { t } = useTranslation();
   const [sources, setSources] = useState<CodeGraphDetail[]>([]);
   const [loading, setLoading] = useState(false);
-  // 默认展示 Agent 资产（fixed），避免用户误以为自己的资产在「团队资产」里
-  const [scopeTab, setScopeTab] = useState<ScopeTab>('fixed');
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('card');
@@ -41,87 +38,23 @@ export function useCodeSources() {
   const [formPassword, setFormPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Allocate-to-agent dialog state
-  const [allocateTarget, setAllocateTarget] = useState<{
-    cgId: string;
-    repo: string;
-    branch: string;
-  } | null>(null);
-  const [selectedCodeAsset, setSelectedCodeAsset] = useState<{
-    cgId: string;
-    repo: string;
-    branch: string;
-  } | null>(null);
   // 切换分支弹窗：branchTargetId 为空表示关闭
   const [branchTargetId, setBranchTargetId] = useState('');
   const [formNewBranch, setFormNewBranch] = useState('');
   const [switchingBranch, setSwitchingBranch] = useState(false);
 
   const { activeTeamId, activeTeam } = useTeams();
-  const auth = readAuth();
-  const currentUser = auth?.user_id ?? '';
-  // 固定资产 tab 只列自己 owner 的 agent（与 ChatMemory / Skills 面板一致，
-  // 也符合文档 §4.2 权限规则：agent-fixed 只允许查看 caller 自己 owner 的 agent）。
-  const { agents: allAgents } = useAgents(activeTeamId);
-  const teamAgents = useMemo(
-    () =>
-      allAgents
-        .filter((a) => a.owner_user_id === currentUser)
-        .map((a) => ({ id: a.agent_id, name: a.name })),
-    [allAgents, currentUser],
-  );
-  // fixed tab 下选中的 agent_id
-  const [agentFilter, setAgentFilter] = useState<string>('');
-  const [fixedBoundIds, setFixedBoundIds] = useState<Set<string>>(new Set());
-
-  useEffect(() => {
-    if (teamAgents.length === 0) {
-      setAgentFilter('');
-      return;
-    }
-    if (!agentFilter || !teamAgents.some((a) => a.id === agentFilter)) {
-      setAgentFilter(teamAgents[0].id);
-    }
-  }, [teamAgents, agentFilter]);
-
-  const fetchFixedBindings = useCallback(async () => {
-    if (!agentFilter) {
-      setFixedBoundIds(new Set());
-      return;
-    }
-    try {
-      const items = await knowledgeApi.code.agentFixed(agentFilter);
-      setFixedBoundIds(new Set(items.map((it) => it.knowledge_id)));
-    } catch (e: any) {
-      tea.notify.error(e?.message || t('code.notify.loadFixedFailed'));
-      setFixedBoundIds(new Set());
-    }
-  }, [agentFilter, t]);
-
-  useEffect(() => {
-    if (scopeTab === 'fixed') void fetchFixedBindings();
-  }, [scopeTab, fetchFixedBindings]);
+  const currentUser = readAuth()?.user_id ?? '';
 
   const displaySources = useMemo(() => {
-    // team tab 下合并 inFlight（刚注册的仓库还在构建中，列表里先占位显示）
-    if (scopeTab === 'team') {
-      const ids = new Set(sources.map((s) => s.code_graph_id));
-      const extras = inFlight.filter((x) => x.code_graph_id && !ids.has(x.code_graph_id));
-      return [...extras, ...sources];
-    }
-    return sources;
-  }, [sources, inFlight, scopeTab]);
+    // 合并 inFlight（刚注册的仓库还在构建中，列表里先占位显示）
+    const ids = new Set(sources.map((s) => s.code_graph_id));
+    const extras = inFlight.filter((x) => x.code_graph_id && !ids.has(x.code_graph_id));
+    return [...extras, ...sources];
+  }, [sources, inFlight]);
 
-  const scopeSources = useMemo(() => {
-    if (scopeTab === 'team') return displaySources;
-    if (scopeTab === 'fixed') {
-      if (!agentFilter) return [];
-      return displaySources.filter(
-        (source) => source.code_graph_id && fixedBoundIds.has(source.code_graph_id),
-      );
-    }
-    return displaySources;
-  }, [displaySources, scopeTab, agentFilter, fixedBoundIds]);
+  // 资产统一为团队维度（visibility=team），所有成员共享。
+  const scopeSources = displaySources;
 
   // 统计只跟随当前资产范围，避免搜索或状态筛选让概览数据失真。
   const stats = useMemo(
@@ -182,7 +115,6 @@ export function useCodeSources() {
     setSources([]);
     try {
       // 资产统一为团队维度（visibility=team），无 private/我的资产概念。
-      // fixed tab 也是拿全量 team 资产，再按 fixedBoundIds 过滤。
       const data = await knowledgeApi.code.teamAssets(activeTeamId);
       if (seq !== fetchSeqRef.current) return; // 已被后续请求取代
       setSources(Array.isArray(data) ? data : []);
@@ -193,16 +125,16 @@ export function useCodeSources() {
     } finally {
       if (seq === fetchSeqRef.current) setLoading(false);
     }
-  }, [activeTeamId, scopeTab]);
+  }, [activeTeamId]);
 
   // 触发 fetchSources：依赖原始参数 + fetchSources，并用 key 去重防止短时间内重复触发。
   const fetchKeyRef = useRef<string>('');
   useEffect(() => {
-    const key = `${activeTeamId}|${scopeTab}`;
+    const key = activeTeamId ?? '';
     if (fetchKeyRef.current === key) return;
     fetchKeyRef.current = key;
     void fetchSources();
-  }, [activeTeamId, scopeTab, fetchSources]);
+  }, [activeTeamId, fetchSources]);
 
   // inFlight 的 ref 镜像：poll 闭包通过 ref 读取最新值，
   // 避免把 inFlight 放进 effect 依赖——否则每次 setInFlight（即使内容不变、
@@ -269,25 +201,6 @@ export function useCodeSources() {
     return () => clearInterval(timer);
   }, [hasInFlight, activeTeamId, fetchSources, t]);
 
-  async function handleUnbindCode(codeGraphId: string) {
-    if (!agentFilter) return;
-    const ok = await tea.confirm({
-      message: t('code.confirm.unbind'),
-      description: t('code.confirm.unbind.desc'),
-      okText: t('code.confirm.unbind.ok'),
-    });
-    if (!ok) return;
-    try {
-      await knowledgeApi.code.unbind(codeGraphId, agentFilter);
-      tea.notify.success(t('code.notify.unbound'));
-      if (selectedCodeAsset?.cgId === codeGraphId) setSelectedCodeAsset(null);
-      await fetchFixedBindings();
-      await fetchSources();
-    } catch (e: any) {
-      tea.notify.error(e?.message || t('code.notify.unbindFailed'));
-    }
-  }
-
   const handleRegister = async () => {
     const repo = formRepo.trim();
     if (!repo || !formBranch.trim() || !activeTeamId) return;
@@ -311,7 +224,6 @@ export function useCodeSources() {
       setFormBranch('main');
       setFormUsername('');
       setFormPassword('');
-      setScopeTab('team');
       setInFlight((prev) => [
         ...prev.filter((x) => x.code_graph_id !== detail.code_graph_id),
         detail,
@@ -352,7 +264,6 @@ export function useCodeSources() {
       // fetchSources 仅作兜底对齐。
       setSources((prev) => prev.filter((x) => x.code_graph_id !== cgId));
       setInFlight((prev) => prev.filter((x) => x.code_graph_id !== cgId));
-      if (selectedCodeAsset?.cgId === cgId) setSelectedCodeAsset(null);
       if (selectedCgId === cgId) setSubView('list');
       tea.notify.success(t('code.notify.deleted'));
       fetchSources();
@@ -470,13 +381,10 @@ export function useCodeSources() {
     activeTeam,
     activeTeamId,
     currentUser,
-    teamAgents,
     // list view
     sources,
     displaySources,
     loading,
-    scopeTab,
-    setScopeTab,
     keyword,
     setKeyword,
     statusFilter,
@@ -511,13 +419,6 @@ export function useCodeSources() {
     openBranchModal,
     closeBranchModal,
     handleChangeBranch,
-    // allocate
-    allocateTarget,
-    setAllocateTarget,
-    selectedCodeAsset,
-    setSelectedCodeAsset,
-    agentFilter,
-    setAgentFilter,
     // detail
     searchQuery,
     setSearchQuery,
@@ -532,8 +433,6 @@ export function useCodeSources() {
     selected,
     // fetch & handlers
     fetchSources,
-    fetchFixedBindings,
-    handleUnbindCode,
     handleRegister,
     handleSync,
     handleDelete,

@@ -233,29 +233,6 @@ async function listTeamAssets(path: string, teamId: string): Promise<KnowledgeAs
   return d.items ?? [];
 }
 
-export interface KnowledgeFixedItem {
-  knowledge_id: string;
-  asset_type: 'llm_wiki' | 'code_graph';
-  name: string;
-  description?: string | null;
-  status: string;
-  visibility: string;
-  agent_id: string;
-}
-
-async function allocateKnowledge(teamId: string, knowledgeId: string, agentId: string): Promise<void> {
-  await panelPost('/allocate', { team_id: teamId, knowledge_id: knowledgeId, agent_id: agentId });
-}
-
-async function unbindKnowledge(knowledgeId: string, agentId: string): Promise<void> {
-  await panelPost('/unbind', { knowledge_id: knowledgeId, agent_id: agentId });
-}
-
-async function listAgentFixedKnowledge(agentId: string): Promise<KnowledgeFixedItem[]> {
-  const d = await panelPost<{ items: KnowledgeFixedItem[]; total: number }>('/agent-fixed', { agent_id: agentId });
-  return d.items ?? [];
-}
-
 // ========================= Wiki API =========================
 
 export function wikiStageLabel(status: WikiDetail['status'], internalStatus?: string | null): string {
@@ -288,9 +265,6 @@ export function wikiProgressPercent(status: WikiDetail['status'], internalStatus
 
 export const knowledgeApi = {
   health: () => panelPost<any>('/health').catch(() => ({ ok: true })),
-
-  /** 读取某个 Agent 已绑定的全部 Knowledge 固定资产（wiki + code_graph）。 */
-  agentFixed: (agentId: string): Promise<KnowledgeFixedItem[]> => listAgentFixedKnowledge(agentId),
 
   // ---- Wiki ----
 
@@ -415,17 +389,6 @@ export const knowledgeApi = {
     /** raw 文件上传 */
     upload: (teamId: string, wikiId: string, filename: string, content: string): Promise<void> =>
       panelPost('/wiki/raw/write', { team_id: teamId, wiki_id: wikiId, files: [{ filename, content }] }),
-
-    allocate: (teamId: string, wikiId: string, agentId: string): Promise<void> =>
-      allocateKnowledge(teamId, wikiId, agentId),
-
-    unbind: (wikiId: string, agentId: string): Promise<void> =>
-      unbindKnowledge(wikiId, agentId),
-
-    agentFixed: async (agentId: string): Promise<KnowledgeFixedItem[]> => {
-      const items = await listAgentFixedKnowledge(agentId);
-      return items.filter((it) => it.asset_type === 'llm_wiki');
-    },
   },
 
   // ---- Code-Graph ----
@@ -477,17 +440,6 @@ export const knowledgeApi = {
     /** 详情（用于 sync 后轮询） */
     get: (codeGraphId: string): Promise<CodeGraphDetail> =>
       panelPost('/code-graph/get', { code_graph_id: codeGraphId }),
-
-    allocate: (teamId: string, codeGraphId: string, agentId: string): Promise<void> =>
-      allocateKnowledge(teamId, codeGraphId, agentId),
-
-    unbind: (codeGraphId: string, agentId: string): Promise<void> =>
-      unbindKnowledge(codeGraphId, agentId),
-
-    agentFixed: async (agentId: string): Promise<KnowledgeFixedItem[]> => {
-      const items = await listAgentFixedKnowledge(agentId);
-      return items.filter((it) => it.asset_type === 'code_graph');
-    },
   },
 
   // ---- Connectors（导入 iwiki / TAPD 文档） ----

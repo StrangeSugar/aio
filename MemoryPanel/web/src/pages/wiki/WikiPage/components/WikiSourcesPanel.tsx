@@ -4,13 +4,10 @@
  * 展示小组件 / 常量工具 / 共享 Markdown 分别独立收口。
  */
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, Select, StatusTip, Table, Text } from 'tea-component';
+import { Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, StatusTip, Table, Text } from 'tea-component';
 import { BooksIcon, ChevronRightIcon, UsergroupIcon, ViewListIcon, ViewModuleIcon } from 'tea-icons-react';
-import { knowledgeApi } from '@/lib/knowledge-api';
-import { tea } from '@/lib/tea-bridge';
-import AllocateAssetDialog from '@/pages/ResourcePage/components/AllocateAssetDialog';
 import { AssetPageHeader } from '@/pages/ResourcePage/components/AssetPageHeader';
-import { formatShortTime, SCOPE_LABEL_KEYS, type StatusFilter, type ViewMode, type WikiScopeTab } from './wiki-constants';
+import { formatShortTime, type StatusFilter, type ViewMode } from './wiki-constants';
 import { WikiOwnerLabel, WikiStatusBadge } from './wiki-ui';
 import { WikiActions } from './wiki-detail-components';
 import { useWikiSources } from './useWikiSources';
@@ -26,14 +23,10 @@ export default function WikiSourcesPanel() {
   const {
     // context
     activeTeam,
-    activeTeamId,
     currentUser,
-    teamAgents,
     // list view
     sources,
     loading,
-    scopeTab,
-    setScopeTab,
     keyword,
     setKeyword,
     statusFilter,
@@ -47,18 +40,10 @@ export default function WikiSourcesPanel() {
     newName,
     setNewName,
     submitting,
-    // allocate
-    allocateTarget,
-    setAllocateTarget,
-    agentFilter,
-    setAgentFilter,
     // fetch & handlers
-    fetchSources,
-    fetchFixedBindings,
     handleIngest,
     handleDelete,
     openDetail,
-    handleUnbindWiki,
     handleCreate,
     // computed
     stats,
@@ -82,40 +67,10 @@ export default function WikiSourcesPanel() {
               : t('wiki.subtitle.global', { count: stats.total })}
           </Text>
         }
-        scope={
-          <Segment
-            value={scopeTab}
-            onChange={(value) => setScopeTab(value as WikiScopeTab)}
-            options={(['team', 'fixed'] as WikiScopeTab[]).map((tab) => ({
-              value: tab,
-              text: t(SCOPE_LABEL_KEYS[tab]),
-            }))}
-          />
-        }
-        agent={
-          scopeTab === 'fixed' ? (
-            <Select
-              appearance="button"
-              matchButtonWidth
-              value={agentFilter}
-              onChange={setAgentFilter}
-              disabled={teamAgents.length === 0}
-              placeholder={t('wiki.noAgentPlaceholder')}
-              options={teamAgents.map((agent) => ({
-                value: agent.id,
-                text: `${agent.name}（${agent.id}）`,
-              }))}
-            />
-          ) : undefined
-        }
         actions={
-          // 创建（新增团队池资产）与 memory/skill 对齐，放右上角 header；
-          // 仅「团队资产」tab 开放，固定资产 tab 只做绑定/查看。
-          scopeTab !== 'fixed' ? (
-            <Button type="primary" onClick={() => setShowCreate(true)} data-guide="create-wiki">
-              {t('wiki.create')}
-            </Button>
-          ) : undefined
+          <Button type="primary" onClick={() => setShowCreate(true)} data-guide="create-wiki">
+            {t('wiki.create')}
+          </Button>
         }
       />
 
@@ -204,9 +159,7 @@ export default function WikiSourcesPanel() {
                   </div>
                   <div className="_asset-wiki-card-owner">
                     <UsergroupIcon size={12} />
-                    {scopeTab === 'fixed' ? (
-                      t('wiki.fixedAsset', { agent: agentFilter || t('wiki.noAgent') })
-                    ) : source.owner_user_id ? (
+                    {source.owner_user_id ? (
                       <WikiOwnerLabel userId={source.owner_user_id} currentUserId={currentUser} />
                     ) : (
                       t('wiki.teamPool')
@@ -215,12 +168,9 @@ export default function WikiSourcesPanel() {
                   <div className="_asset-wiki-card-id">{t('wiki.card.id', { id: source.wiki_id })}</div>
                   <WikiActions
                     source={source}
-                    scopeTab={scopeTab}
                     ingestBusy={ingestBusy}
                     isCurrentIngesting={runningWikiIds.has(source.wiki_id)}
                     onIngest={handleIngest}
-                    onAllocate={setAllocateTarget}
-                    onUnbind={handleUnbindWiki}
                     onDelete={handleDelete}
                   />
                 </div>
@@ -266,12 +216,7 @@ export default function WikiSourcesPanel() {
                   header: t('wiki.table.owner'),
                   width: 180,
                   render: (source) =>
-                    scopeTab === 'fixed' ? (
-                      <span className="_asset-wiki-inline-icon">
-                        <UsergroupIcon size={12} />
-                        {agentFilter || t('wiki.noAgent')}
-                      </span>
-                    ) : source.owner_user_id ? (
+                    source.owner_user_id ? (
                       <WikiOwnerLabel userId={source.owner_user_id} currentUserId={currentUser} />
                     ) : (
                       <Text theme="label">{t('wiki.teamPool.short')}</Text>
@@ -299,12 +244,9 @@ export default function WikiSourcesPanel() {
                   render: (source) => (
                     <WikiActions
                       source={source}
-                      scopeTab={scopeTab}
                       ingestBusy={ingestBusy}
                       isCurrentIngesting={runningWikiIds.has(source.wiki_id)}
                       onIngest={handleIngest}
-                      onAllocate={setAllocateTarget}
-                      onUnbind={handleUnbindWiki}
                       onDelete={handleDelete}
                     />
                   ),
@@ -351,24 +293,6 @@ export default function WikiSourcesPanel() {
             </Button>
           </Modal.Footer>
         </Modal>
-      )}
-
-      {/* Allocate Wiki → Agent (固定资产) */}
-      {allocateTarget && (
-        <AllocateAssetDialog
-          assetType="llm_wiki"
-          assetLabel={allocateTarget.name}
-          agents={teamAgents}
-          team={activeTeam ? { team_id: activeTeam.team_id, name: activeTeam.name } : null}
-          onClose={() => setAllocateTarget(null)}
-          onAllocate={async (agentId) => {
-            if (!activeTeamId) throw new Error(t('wiki.error.selectTeam'));
-            await knowledgeApi.wiki.allocate(activeTeamId, allocateTarget.wiki_id, agentId);
-            tea.notify.success(t('wiki.notify.allocated'));
-            await fetchSources();
-            if (scopeTab === 'fixed') await fetchFixedBindings();
-          }}
-        />
       )}
     </div>
   );

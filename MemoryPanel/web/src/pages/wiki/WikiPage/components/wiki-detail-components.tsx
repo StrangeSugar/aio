@@ -21,27 +21,21 @@ import { knowledgeApi, type GraphData, type GraphNode, type WikiDetail, type Wik
 import { useResizable } from '@/lib/useResizable';
 import { tea } from '@/lib/tea-bridge';
 import { AssetMarkdown } from '@/pages/ResourcePage/components/AssetMarkdown';
-import { TYPE_COLORS, TYPE_COLOR_FALLBACK, type WikiScopeTab } from './wiki-constants';
+import { TYPE_COLORS, TYPE_COLOR_FALLBACK } from './wiki-constants';
 import { KnowledgeGraphEmbed } from './wiki-ui';
 
 export function WikiActions({
   source,
-  scopeTab,
   ingestBusy,
   isCurrentIngesting,
   onIngest,
-  onAllocate,
-  onUnbind,
   onDelete,
 }: {
   source: WikiDetail;
-  scopeTab: WikiScopeTab;
   ingestBusy: boolean;
   /** 当前这条 wiki 自身是否处于 ingest（pending / processing）状态 */
   isCurrentIngesting: boolean;
   onIngest: (wikiId: string) => void;
-  onAllocate: (target: { wiki_id: string; name: string }) => void;
-  onUnbind: (wikiId: string) => void;
   onDelete: (wikiId: string, name: string) => void;
 }) {
   const { t } = useTranslation();
@@ -50,24 +44,6 @@ export function WikiActions({
       <Button type="weak" disabled={ingestBusy} onClick={() => onIngest(source.wiki_id)}>
         <StarIcon size={14} /> {isCurrentIngesting ? t('wiki.action.ingestBusy') : ingestBusy ? t('wiki.action.queuing') : t('wiki.action.ingest')}
       </Button>
-      {scopeTab === 'fixed' ? (
-        <Button type="weak" onClick={() => onUnbind(source.wiki_id)}>
-          {t('wiki.action.unbind')}
-        </Button>
-      ) : (
-        <Button
-          type="weak"
-          disabled={source.status !== 'ready'}
-          tooltip={
-            source.status === 'ready'
-              ? undefined
-              : t('wiki.action.allocate.disabled')
-          }
-          onClick={() => onAllocate({ wiki_id: source.wiki_id, name: source.name })}
-        >
-          {t('wiki.action.allocate')}
-        </Button>
-      )}
       <Button
         type="icon"
         tooltip={t('wiki.action.delete')}

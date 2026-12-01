@@ -5,18 +5,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { knowledgeApi, wikiProgressPercent, wikiStageLabel, type GraphData, type WikiDetail, type WikiPage } from '@/lib/knowledge-api';
-import { useTeams, useAgents } from '@/services';
+import { useTeams } from '@/services';
 import { readAuth } from '@/components/LoginGate';
 import { tea } from '@/lib/tea-bridge';
 import { findExistingRawFilenames, formatOverwriteFilenames } from './wiki-upload-utils';
-import { type DetailTab, type SearchResult, type StatusFilter, type SubView, type ViewMode, type WikiScopeTab } from './wiki-constants';
+import { type DetailTab, type SearchResult, type StatusFilter, type SubView, type ViewMode } from './wiki-constants';
 
 export function useWikiSources() {
   const { t } = useTranslation();
   const [sources, setSources] = useState<WikiDetail[]>([]);
   const [loading, setLoading] = useState(false);
-  // 默认展示 Agent 资产（fixed），避免用户误以为自己的资产在「团队资产」里
-  const [scopeTab, setScopeTab] = useState<WikiScopeTab>('fixed');
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('card');
@@ -29,66 +27,11 @@ export function useWikiSources() {
   const [submitting, setSubmitting] = useState(false);
   const uploadInFlightRef = useRef(false);
 
-  // Allocate-to-agent
-  const [allocateTarget, setAllocateTarget] = useState<{ wiki_id: string; name: string } | null>(
-    null,
-  );
-  const [fixedBoundIds, setFixedBoundIds] = useState<Set<string>>(new Set());
   const { activeTeamId, activeTeam } = useTeams();
-  // 「可配置范围」tab 需要当前用户身份；改用 team role 判定。
-  const auth = readAuth();
-  const currentUser = auth?.user_id ?? '';
-  // 固定资产 tab 只列自己 owner 的 agent（与 ChatMemory / Skills 面板一致，
-  // 也符合文档 §4.2 权限规则：agent-fixed 只允许查看 caller 自己 owner 的 agent）。
-  // 之前用 readActiveTeamAgents 返回全量 team agent，导致用户能看到别人的 agent。
-  const { agents: allAgents } = useAgents(activeTeamId);
-  const teamAgents = useMemo(
-    () =>
-      allAgents
-        .filter((a) => a.owner_user_id === currentUser)
-        .map((a) => ({ id: a.agent_id, name: a.name })),
-    [allAgents, currentUser],
-  );
-  // fixed tab 下选中的 agent_id
-  const [agentFilter, setAgentFilter] = useState<string>('');
+  const currentUser = readAuth()?.user_id ?? '';
 
-  useEffect(() => {
-    if (teamAgents.length === 0) {
-      setAgentFilter('');
-      return;
-    }
-    if (!agentFilter || !teamAgents.some((a) => a.id === agentFilter)) {
-      setAgentFilter(teamAgents[0].id);
-    }
-  }, [teamAgents, agentFilter]);
-
-  const fetchFixedBindings = useCallback(async () => {
-    if (!agentFilter) {
-      setFixedBoundIds(new Set());
-      return;
-    }
-    try {
-      const items = await knowledgeApi.wiki.agentFixed(agentFilter);
-      setFixedBoundIds(new Set(items.map((it) => it.knowledge_id)));
-    } catch (e: any) {
-      tea.notify.error(e?.message || t('wiki.notify.loadFixedFailed'));
-      setFixedBoundIds(new Set());
-    }
-  }, [agentFilter]);
-
-  useEffect(() => {
-    if (scopeTab === 'fixed') void fetchFixedBindings();
-  }, [scopeTab, fetchFixedBindings]);
-
-  // 按归属 tab 过滤
-  const scopeSources = useMemo(() => {
-    if (scopeTab === 'team') return sources;
-    if (scopeTab === 'fixed') {
-      if (!agentFilter) return [];
-      return sources.filter((source) => source.wiki_id && fixedBoundIds.has(source.wiki_id));
-    }
-    return sources;
-  }, [sources, scopeTab, agentFilter, fixedBoundIds]);
+  // 资产统一为团队维度（visibility=team），所有成员共享。
+  const scopeSources = sources;
 
   // 统计只受资产范围影响，避免搜索或状态筛选让概览数据失真。
   const stats = useMemo(
@@ -184,7 +127,6 @@ export function useWikiSources() {
     setSources([]);
     try {
       // 资产统一为团队维度（visibility=team），无 private/我的资产概念。
-      // fixed tab 也是拿全量 team 资产，再按 fixedBoundIds 过滤。
       const d = await knowledgeApi.wiki.teamAssets(activeTeamId);
       if (seq !== fetchSeqRef.current) return; // 已被后续请求取代
       setSources(Array.isArray(d) ? d : []);
@@ -195,16 +137,16 @@ export function useWikiSources() {
     } finally {
       if (seq === fetchSeqRef.current) setLoading(false);
     }
-  }, [activeTeamId, scopeTab]);
+  }, [activeTeamId]);
 
   // 触发 fetchSources：依赖原始参数 + fetchSources，并用 key 去重防止短时间内重复触发。
   const fetchKeyRef = useRef<string>('');
   useEffect(() => {
-    const key = `${activeTeamId}|${scopeTab}`;
+    const key = activeTeamId ?? '';
     if (fetchKeyRef.current === key) return;
     fetchKeyRef.current = key;
     void fetchSources();
-  }, [activeTeamId, scopeTab, fetchSources]);
+  }, [activeTeamId, fetchSources]);
 
   // 切 team 时退出详情并清掉旧 wiki 的本地态，避免仍展示上一个 team 的页面/图谱/正文。
   const prevTeamIdRef = useRef(activeTeamId);
@@ -290,25 +232,6 @@ export function useWikiSources() {
       window.clearInterval(timer);
     };
   }, [runningWikiKey, selectedWikiId, fetchDetail]);
-
-  async function handleUnbindWiki(wikiId: string) {
-    if (!agentFilter) return;
-    const ok = await tea.confirm({
-      message: t('wiki.confirm.unbind'),
-      description: t('wiki.confirm.unbind.desc'),
-      okText: t('wiki.confirm.unbind.ok'),
-    });
-    if (!ok) return;
-    try {
-      await knowledgeApi.wiki.unbind(wikiId, agentFilter);
-      tea.notify.success(t('wiki.notify.unbound'));
-      if (selectedWikiId === wikiId) setSelectedWikiId('');
-      await fetchFixedBindings();
-      await fetchSources();
-    } catch (e: any) {
-      tea.notify.error(e?.message || t('wiki.notify.unbindFailed'));
-    }
-  }
 
   // --- Handlers ---
   const handleCreate = async () => {
@@ -756,12 +679,9 @@ export function useWikiSources() {
     activeTeam,
     activeTeamId,
     currentUser,
-    teamAgents,
     // list view
     sources,
     loading,
-    scopeTab,
-    setScopeTab,
     keyword,
     setKeyword,
     statusFilter,
@@ -779,12 +699,6 @@ export function useWikiSources() {
     setNewName,
     submitting,
     setSubmitting,
-    // allocate
-    allocateTarget,
-    setAllocateTarget,
-    fixedBoundIds,
-    agentFilter,
-    setAgentFilter,
     // detail
     activeTab,
     setActiveTab,
@@ -826,9 +740,7 @@ export function useWikiSources() {
     fileInputRef,
     // fetch & handlers
     fetchSources,
-    fetchFixedBindings,
     fetchDetail,
-    handleUnbindWiki,
     handleCreate,
     handleIngest,
     handleDelete,

@@ -6,7 +6,7 @@
  * `Mcp-Session-Id` header. Many agents can connect to one URL concurrently.
  *
  * Auth & tenancy: clients send x-tdai-* headers (x-tdai-service-id, x-tdai-team-id,
- * x-tdai-user-key, x-tdai-agent-id). Captured per session and injected into the
+ * x-tdai-user-key). Captured per session and injected into the
  * upstream Knowledge Service calls via callApi().
  *
  * Usage:
@@ -42,7 +42,6 @@ const TD_HEADERS = [
   "x-tdai-service-id",
   "x-tdai-team-id",
   "x-tdai-user-key",
-  "x-tdai-agent-id",
   "x-tdai-agent-source",
 ] as const;
 
@@ -205,7 +204,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const teamHeaders: Record<string, string> = {};
   if (process.env.TDAI_SERVICE_ID) teamHeaders["x-tdai-service-id"] = process.env.TDAI_SERVICE_ID;
   if (process.env.TDAI_USER_KEY) teamHeaders["x-tdai-user-key"] = process.env.TDAI_USER_KEY;
-  if (process.env.TDAI_AGENT_ID) teamHeaders["x-tdai-agent-id"] = process.env.TDAI_AGENT_ID;
 
   log.info(`MCP HTTP server starting, port=${port}, API URL: ${baseUrl}`);
 

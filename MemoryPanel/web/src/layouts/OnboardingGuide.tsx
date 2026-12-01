@@ -4,12 +4,12 @@
  * 使用 tea-component `Guide` 组件逐步高亮页面元素，替代旧的全屏双栏引导。
  *
  * 双角色 SOP（步骤切换时自动跳转到对应页面，不只是展示）：
- *   - Admin：登录身份 → 新建/切换团队 → 新建成员发放 user_key → Agent → 点击 Agent 绑定资产 → 四个资产页
- *   - Member：登录身份 → 邀请成员 → Agent → 点击 Agent 绑定资产 → User_Key 管理 → 四个资产页
+ *   - Admin：登录身份 → 新建/切换团队 → 新建成员发放 user_key → Wiki / Code 资产页
+ *   - Member：登录身份 → 邀请成员 → 访问密钥管理 → Wiki / Code 资产页
  *
- * Admin 与 Member 的 Agent / 资产操作能力一致（均可编辑）；唯一差异在成员管理：
+ * Admin 与 Member 的资产操作能力一致（均可编辑）；唯一差异在成员管理：
  * member 不能创建用户账号，只能按 user_id 邀请已有用户；admin 可新建用户并发放
- * user_key，也可新建团队。资产步骤逐一跳入 Wiki / Code / Skill / Chat Memory 页面介绍。
+ * user_key，也可新建团队。资产步骤逐一跳入 Wiki / Code 页面介绍。
  *
  * 健壮性：每步 element 选择器若在目标页缺失（如成员无「添加成员」权限），
  * 自动 fallback 到全局 Header 品牌区，避免 Guide 因元素缺失而整体消失。
@@ -125,27 +125,6 @@ function computePlacement(
   return fallback;
 }
 
-/**
- * 点击 Agent 进入编辑弹窗绑定资产的引导步骤（Admin / Member 共有，
- * 紧跟「新建 Agent」步骤，同页切换无跳转）。
- * 锚点三级回退：
- *   1. 卡片视图：框选第一个可编辑 Agent 的整张卡片；
- *   2. 列表视图（无卡片）：回退到可编辑 Agent 的名称按钮；
- *   3. 用户还没有任何 Agent：回退到「新建 Agent」按钮，
- *      文案同步提示「先新建一个 Agent 再回来点它」。
- */
-const AGENT_BIND_STEP: OnboardingStep = {
-  path: '/team/agents',
-  selector: [
-    '[data-guide="agent-card-editable"]',
-    '[data-guide="agent-name-editable"]',
-    '[data-guide="create-agent"]',
-  ],
-  placement: 'bottom-start',
-  titleKey: 'onboarding.guide.agentBind.title',
-  descKey: 'onboarding.guide.agentBind.desc',
-};
-
 /** 每个资产页各自跳入介绍的引导步骤（Wiki / Code） */
 const ASSET_STEPS: OnboardingStep[] = [
   {
@@ -201,15 +180,6 @@ function buildSteps(role: 'admin' | 'member'): OnboardingStep[] {
         titleKey: 'onboarding.guide.memberAdmin.title',
         descKey: 'onboarding.guide.memberAdmin.desc',
       },
-      {
-        path: '/team/agents',
-        selector: '[data-guide="create-agent"]',
-        // ActionPanel 左侧"新建 Agent"按钮：向右展开
-        placement: 'bottom-start',
-        titleKey: 'onboarding.guide.agent.title',
-        descKey: 'onboarding.guide.agent.desc',
-      },
-      AGENT_BIND_STEP,
       ...ASSET_STEPS,
     ];
   }
@@ -225,15 +195,6 @@ function buildSteps(role: 'admin' | 'member'): OnboardingStep[] {
       titleKey: 'onboarding.guide.member.title',
       descKey: 'onboarding.guide.member.desc',
     },
-    {
-      path: '/team/agents',
-      selector: '[data-guide="create-agent"]',
-      // ActionPanel 左侧"新建 Agent"按钮：向右展开
-      placement: 'bottom-start',
-      titleKey: 'onboarding.guide.agent.title',
-      descKey: 'onboarding.guide.agent.desc',
-    },
-    AGENT_BIND_STEP,
     {
       path: '/team/api-keys',
       selector: '[data-guide="create-key"]',

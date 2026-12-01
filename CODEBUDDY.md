@@ -28,7 +28,7 @@ Practical consequences:
 
 - `MemoryCore/`, `MemoryProxy/` and `sdk/` are **untouched** by these commits — upstream docs describe them accurately.
 - `MemoryPanel/README.md` and `MemoryPanel/web/README.md` are **stale**: they still advertise `/api/v1/skill/*`, `/api/v1/chat-memory/*`, `/api/v1/agent/*` and `pnpm test:panel:e2e`. The root `README.md` has been rewritten for this fork and is accurate.
-- `PROJECT-STATUS.md` is the authoritative record of the local AIO deployment (container `tdai-aio`, ports 80/8096/8125/8420/8424, volume `tdai-aio-data`, the `x-tdai-*` header contract, and how the MCP server is distributed).
+- `PROJECT-STATUS.md` is the authoritative record of the local AIO deployment (container `tdai-aio`, ports 80/8125/8420/8424, volume `tdai-aio-data`, the `x-tdai-*` header contract, and how the MCP server is distributed).
 - Untracked local artifacts, safe to ignore: `.codegraph/`, `.cursor/`, `.env.aio`, `.pnpm-store/`, `dsh-mnemon-*.tgz`.
 
 ### Syncing with upstream
@@ -59,7 +59,7 @@ cp .env.example .env      # fill MEMORY_LLM_* (core+hub) and PROXY_UPSTREAM_* (p
 ./stop-all.sh [--purge]   # stop; --purge also deletes volumes
 ```
 
-Also: `start-memory-core.sh` / `start-memory-hub.sh` / `start-proxy.sh` for single components; `docker compose -f deploy/docker-compose.prod.yml up -d` for the five-service prod compose; `./run-aio.sh -d` for the single-container AIO build (`Dockerfile.aio`, volume `tdai-aio-data`).
+Also: `start-memory-core.sh` / `start-memory-hub.sh` / `start-proxy.sh` for single components; `docker compose -f deploy/docker-compose.prod.yml up -d` for the five-service prod compose; `./run-aio.sh -d` for the single-container AIO build (`Dockerfile.aio`, volume `tdai-aio-data`, no Proxy).
 
 ### MemoryCore
 
@@ -126,7 +126,7 @@ Vitest configs and scripts exist in every module (`MemoryCore/vitest.config.ts` 
 
 ### Request path across services
 
-A coding agent points its base URL at MemoryProxy (`:8096`). Proxy forwards verbatim to the upstream LLM, and in parallel talks to MemoryCore Gateway (`:8420`) for auth/meta/memory/skill and to KS for Wiki/CodeGraph. Panel is the human control plane: browser → nginx/`web` → Panel backend `/api/v1/*` → MemoryCore (forwarded via the proxy's `/v3/meta/*`) and KS (`/v3/wiki/*`, `/v3/code-graph/*`). MemoryCore stores metadata only; KS stores parsed knowledge content. Every business call carries the isolation dimensions `service_id` (memory instance) × `team_id` × `agent_id` × `user_id`, either in the body or as `x-tdai-*` headers.
+AIO 中 coding agent 通过 MCP（`/mcp-http` 或 stdio 单文件）直接查 KS；Panel 是人工控制面：browser → nginx/`web` → Panel backend `/api/v1/*` → MemoryCore（`/v3/meta/*`）和 KS（`/v3/wiki/*`、`/v3/code-graph/*`）。MemoryCore 只承担 team/user/key 元数据与鉴权；KS 存 Wiki/CodeGraph 内容，资产按团队共享，不再有 Agent 分配。知识查询只要求 `service_id` + `team_id`；`agent_id`、L0–L3 记忆和 skill 代码仍在上游模块里，但本改造路径不调用。
 
 ### MemoryCore (`src/`)
 
@@ -160,7 +160,7 @@ A coding agent points its base URL at MemoryProxy (`:8096`). Proxy forwards verb
 ### Deployment shapes
 
 - `deploy/global-images/` orchestrates the three published images (`agentmemory/memory-core`, `agentmemory/memory-hub` = Panel + KS combined, `agentmemory/memory-proxy`).
-- `deploy/docker-compose.prod.yml` is the five-service compose (web / panel / knowledge / core / proxy) with named volumes; `deploy/panel-knowledge-combined/` builds the hub image; `Dockerfile.aio` + `run-aio.sh` build the single-container variant exposing 80 / 8096 / 8125 / 8420 / 8424 with one `tdai-aio-data` volume.
+- `deploy/docker-compose.prod.yml` is the five-service compose (web / panel / knowledge / core / proxy) with named volumes; `deploy/panel-knowledge-combined/` builds the hub image; `Dockerfile.aio` + `run-aio.sh` build the single-container variant exposing 80 / 8125 / 8420 / 8424 with one `tdai-aio-data` volume (Proxy is not started in AIO).
 - Image builds on restricted networks need `--build-arg APT_MIRROR=mirrors.aliyun.com`.
 
 ### Conventions

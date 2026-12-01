@@ -43,7 +43,6 @@ export interface IdFields {
   service_id: string;
   team_id: string;
   user_id?: string;
-  agent_id?: string;
   task_id?: string;
 }
 
@@ -63,7 +62,6 @@ export function extractIdFields(
   if (!isValidIdSegment(teamId)) return null;
   const fields: IdFields = { service_id: serviceId, team_id: teamId };
   if (typeof body.user_id === "string" && body.user_id) fields.user_id = body.user_id;
-  if (typeof body.agent_id === "string" && body.agent_id) fields.agent_id = body.agent_id;
   if (typeof body.task_id === "string" && body.task_id) fields.task_id = body.task_id;
   return fields;
 }

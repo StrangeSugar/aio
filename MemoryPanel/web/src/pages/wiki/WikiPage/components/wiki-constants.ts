@@ -62,11 +62,3 @@ export const TYPE_COLORS: Record<string, string> = {
   raw: 'var(--tea-color-bg-secondary-default)',
 };
 export const TYPE_COLOR_FALLBACK = 'var(--tea-color-text-tertiary)';
-
-export type WikiScopeTab = 'all' | 'team' | 'fixed' | 'scope';
-export const SCOPE_LABEL_KEYS: Record<WikiScopeTab, string> = {
-  all: 'wiki.scope.all',
-  team: 'wiki.scope.team',
-  fixed: 'wiki.scope.fixed',
-  scope: 'wiki.scope.scope',
-};

@@ -1,5 +1,5 @@
 /**
- * MCP tool definitions — 12 query-class tools for LLM agents.
+ * MCP tool definitions — 13 query-class tools for LLM agents.
  *
  * Tools map to knowledge API query endpoints. Management operations
  * (create/delete/sync) are NOT exposed as MCP tools — those are control-plane

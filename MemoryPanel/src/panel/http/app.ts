@@ -6,7 +6,6 @@ import type { PanelDeps } from '../panel-deps.js';
 import { registerHealthRoutes, registerMetaInstanceRoutes } from './routes/meta/instances.js';
 import { registerMetaProxyRoutes } from './routes/meta/proxy.js';
 import { registerKnowledgeRoutes } from './routes/knowledge/index.js';
-import { registerAgentOverviewRoutes } from './routes/agent-overview-routes.js';
 
 const API_PREFIX = '/api/v1';
 
@@ -19,12 +18,10 @@ export function buildPanelApp(deps: PanelDeps): Hono {
 
   const api = new Hono();
   registerMetaInstanceRoutes(api, deps);
-  // Meta 代理路由：team/user/agent 元数据管理（直连 MemoryProxy）
+  // Meta 代理路由：team/user 元数据管理（直连 MemoryCore）
   registerMetaProxyRoutes(api, deps);
   // Knowledge 路由：wiki + code-graph（文档 + 代码库能力）
   registerKnowledgeRoutes(api, deps);
-  // Agent 总览路由：团队资产聚合 + 各 agent 挂载计数
-  registerAgentOverviewRoutes(api, deps);
   app.route(API_PREFIX, api);
 
   app.onError((err, c) => {

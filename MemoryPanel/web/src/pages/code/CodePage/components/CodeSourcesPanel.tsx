@@ -4,13 +4,10 @@
  * Markdown 渲染统一走共享 AssetMarkdown。
  */
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, Select, StatusTip, Table, Text } from 'tea-component';
+import { Alert, Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, StatusTip, Table, Text } from 'tea-component';
 import { ChevronRightIcon, CodeIcon, DeleteIcon, ForkIcon, RefreshIcon, UsergroupIcon, ViewListIcon, ViewModuleIcon } from 'tea-icons-react';
-import { knowledgeApi } from '@/lib/knowledge-api';
-import { tea } from '@/lib/tea-bridge';
-import AllocateAssetDialog from '@/pages/ResourcePage/components/AllocateAssetDialog';
 import { AssetPageHeader } from '@/pages/ResourcePage/components/AssetPageHeader';
-import { formatRepoName, formatShortTime, isValidGitHttpUrl, type ScopeTab, type StatusFilter, type ViewMode } from './code-constants';
+import { formatRepoName, formatShortTime, isValidGitHttpUrl, type StatusFilter, type ViewMode } from './code-constants';
 import { CodeOwnerLabel, statusLabel } from './code-ui';
 import { useCodeSources } from './useCodeSources';
 import { BranchSwitchModal } from './code-branch-modal';
@@ -26,14 +23,10 @@ export default function CodeSourcesPanel() {
   const {
     // context
     activeTeam,
-    activeTeamId,
     currentUser,
-    teamAgents,
     // list view
     displaySources,
     loading,
-    scopeTab,
-    setScopeTab,
     keyword,
     setKeyword,
     statusFilter,
@@ -53,16 +46,7 @@ export default function CodeSourcesPanel() {
     formPassword,
     setFormPassword,
     submitting,
-    // allocate
-    allocateTarget,
-    setAllocateTarget,
-    selectedCodeAsset,
-    agentFilter,
-    setAgentFilter,
     // handlers
-    fetchSources,
-    fetchFixedBindings,
-    handleUnbindCode,
     handleRegister,
     handleSync,
     handleDelete,
@@ -81,53 +65,15 @@ export default function CodeSourcesPanel() {
     <div className="_asset-code-page">
       <AssetPageHeader
         title={t('code.title')}
-        scope={
-          <Segment
-            value={scopeTab}
-            onChange={(value) => setScopeTab(value as ScopeTab)}
-            options={(['team', 'fixed'] as ScopeTab[]).map((tab) => ({
-              value: tab,
-              text: t(`code.scope.${tab}`),
-            }))}
-          />
-        }
-        agent={
-          scopeTab === 'fixed' ? (
-            <Select
-              appearance="button"
-              matchButtonWidth
-              value={agentFilter}
-              onChange={setAgentFilter}
-              disabled={teamAgents.length === 0}
-              placeholder={t('code.noAgent')}
-              options={teamAgents.map((agent) => ({
-                value: agent.id,
-                text: `${agent.name}（${agent.id}）`,
-              }))}
-            />
-          ) : undefined
-        }
         subtitle={
           activeTeam
             ? t('code.subtitle.team', { name: activeTeam.name, count: stats.total })
             : t('code.subtitle.global', { count: stats.total })
         }
         actions={
-          scopeTab !== 'fixed' ? (
-            <>
-              <Button
-                onClick={() => setAllocateTarget(selectedCodeAsset)}
-                disabled={!selectedCodeAsset}
-                tooltip={!selectedCodeAsset ? t('code.allocate.disabled') : undefined}
-              >
-                {t('code.allocateToAgent')}
-              </Button>
-              {/* 注册（新增团队池资产）与 memory/skill 对齐，放右上角 header */}
-              <Button type="primary" onClick={() => setShowRegister(true)} data-guide="create-code">
-                + {t('code.register')}
-              </Button>
-            </>
-          ) : undefined
+          <Button type="primary" onClick={() => setShowRegister(true)} data-guide="create-code">
+            + {t('code.register')}
+          </Button>
         }
       />
 
@@ -197,21 +143,13 @@ export default function CodeSourcesPanel() {
           ) : viewMode === 'card' ? (
             <div className="_codelist-grid _view-swap">
               {filteredSources.map((source) => {
-                const isSelected = selectedCodeAsset?.cgId === source.code_graph_id;
                 const repoLabel = formatRepoName(source.repo_name, source.repo_url);
                 // 构建中不可切换分支（服务端同样返回 409 busy）
                 const busy = source.status === 'pending' || source.status === 'processing';
                 return (
                   <div
                     key={source.code_graph_id}
-                    className={`_codelist-card ${isSelected ? 'is-selected' : ''}`}
-                    onClick={() =>
-                      code.setSelectedCodeAsset({
-                        cgId: source.code_graph_id,
-                        repo: repoLabel,
-                        branch: source.branch,
-                      })
-                    }
+                    className="_codelist-card"
                   >
                     <button
                       type="button"
@@ -244,9 +182,7 @@ export default function CodeSourcesPanel() {
                     </div>
                     <div className="_codelist-card-owner">
                       <UsergroupIcon size={12} />
-                      {scopeTab === 'fixed' ? (
-                        t('code.fixedAsset', { agent: agentFilter || t('code.noAgent') })
-                      ) : source.owner_user_id ? (
+                      {source.owner_user_id ? (
                         <CodeOwnerLabel userId={source.owner_user_id} currentUserId={currentUser} />
                       ) : (
                         t('code.scope.team')
@@ -259,27 +195,6 @@ export default function CodeSourcesPanel() {
                       className="_codelist-card-actions"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      {scopeTab === 'fixed' ? (
-                        <Button type="weak" onClick={() => handleUnbindCode(source.code_graph_id)}>
-                          <span className="_codelist-inline-icon">
-                            <UsergroupIcon size={14} />
-                            {t('code.action.unbind')}
-                          </span>
-                        </Button>
-                      ) : (
-                        <Button
-                          type="weak"
-                          onClick={() =>
-                            code.setAllocateTarget({
-                              cgId: source.code_graph_id,
-                              repo: repoLabel,
-                              branch: source.branch,
-                            })
-                          }
-                        >
-                          {t('code.action.allocate')}
-                        </Button>
-                      )}
                       <Button
                         type="icon"
                         tooltip={busy ? t('code.notify.branchBusy') : t('code.action.switchBranch')}
@@ -369,12 +284,7 @@ export default function CodeSourcesPanel() {
                   header: t('code.table.owner'),
                   width: 180,
                   render: (source) =>
-                    scopeTab === 'fixed' ? (
-                      <span className="_codelist-inline-icon">
-                        <UsergroupIcon size={12} />
-                        {agentFilter || t('code.noAgent')}
-                      </span>
-                    ) : source.owner_user_id ? (
+                    source.owner_user_id ? (
                       <CodeOwnerLabel userId={source.owner_user_id} currentUserId={currentUser} />
                     ) : (
                       <Text theme="label">{t('code.teamPool')}</Text>
@@ -400,31 +310,9 @@ export default function CodeSourcesPanel() {
                   width: 340,
                   fixed: 'right',
                   render: (source) => {
-                    const repoLabel = formatRepoName(source.repo_name, source.repo_url);
                     const busy = source.status === 'pending' || source.status === 'processing';
                     return (
                       <div className="_codelist-table-actions">
-                        {scopeTab === 'fixed' ? (
-                          <Button
-                            type="link"
-                            onClick={() => handleUnbindCode(source.code_graph_id)}
-                          >
-                            {t('code.action.unbind')}
-                          </Button>
-                        ) : (
-                          <Button
-                            type="link"
-                            onClick={() =>
-                              code.setAllocateTarget({
-                                cgId: source.code_graph_id,
-                                repo: repoLabel,
-                                branch: source.branch,
-                              })
-                            }
-                          >
-                            {t('code.action.allocate')}
-                          </Button>
-                        )}
                         <Button
                           type="link"
                           disabled={busy}
@@ -535,24 +423,6 @@ export default function CodeSourcesPanel() {
 
       {/* 切换分支（列表入口） */}
       <BranchSwitchModal store={code} />
-
-      {/* Allocate Code-Graph → Agent (固定资产) */}
-      {allocateTarget && (
-        <AllocateAssetDialog
-          assetType="code_graph"
-          assetLabel={`${allocateTarget.repo} (${allocateTarget.branch})`}
-          agents={teamAgents}
-          team={activeTeam ? { team_id: activeTeam.team_id, name: activeTeam.name } : null}
-          onClose={() => setAllocateTarget(null)}
-          onAllocate={async (agentId) => {
-            if (!activeTeamId) throw new Error(t('code.notify.selectTeam'));
-            await knowledgeApi.code.allocate(activeTeamId, allocateTarget.cgId, agentId);
-            tea.notify.success(t('code.notify.allocated'));
-            await fetchSources();
-            if (scopeTab === 'fixed') await fetchFixedBindings();
-          }}
-        />
-      )}
     </div>
   );
 }

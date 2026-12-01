@@ -4,18 +4,18 @@
 
 **去掉 Chat Memory 与 Skill，只保留 Wiki 与 CodeGraph 两类知识资产，通过 MCP 把能力交给 Agent。**
 
-一个容器跑起全部服务（MemoryCore + MemoryProxy + Knowledge Service + Panel + Web + MCP），面板里把文档和代码库喂进去，Agent 侧用 MCP 直接查。
+一个容器跑起知识台（MemoryCore + Knowledge Service + Panel + Web + MCP），面板里把文档和代码库喂进去，Agent 侧用 MCP 直接查。
 
 ## 与上游的差异
 
 | | 上游 | 本仓库 |
 |---|---|---|
-| 资产类型 | Chat Memory / Skill / Wiki / CodeGraph | **Wiki / CodeGraph**（+ Agent 固定绑定） |
+| 资产类型 | Chat Memory / Skill / Wiki / CodeGraph | **Wiki / CodeGraph**（团队共享，无 Agent 分配） |
 | 记忆分层 | L0–L3 记忆与提炼流水线 | 已移除 |
 | MCP | 仅 stdio 单文件分发 | 新增 **streamable HTTP**（`/mcp-http`，客户端 URL 直连、无需下载），单文件 stdio 仍保留 |
 | 部署 | 三个独立镜像（core / hub / proxy） | 新增 **AIO 单体镜像**（`Dockerfile.aio` + `run-aio.sh`）与生产 compose |
 
-`MemoryCore` 与 `MemoryProxy` 未改动，仍与上游一致；改动集中在 `MemoryPanel`（移除 skill / chat-memory 的路由、页面与内核适配器）、`MemoryKnowledge`（新增 `assets` / `agent-fixed` 路由与 MCP HTTP 服务）以及部署脚本。
+`MemoryCore` 与 `MemoryProxy` 代码未改动，仍与上游一致；改动集中在 `MemoryPanel`（移除 skill / chat-memory / Agent 页面与资产分配）、`MemoryKnowledge`（新增 `assets` 路由与 MCP HTTP 服务，移除 Agent 绑定接口）以及部署脚本（AIO 不再启动 Proxy）。
 
 ## 快速开始
 
@@ -73,7 +73,7 @@ EOF
 
 ```bash
 docker run -d --name tdai-aio \
-  -p 80:80 -p 8096:8096 -p 8125:8125 -p 8420:8420 -p 8424:8424 \
+  -p 80:80 -p 8125:8125 -p 8420:8420 -p 8424:8424 \
   -v tdai-aio-data:/data \
   -v "$PWD/aio-config:/opt/panel/config:ro" \
   --env-file .env.aio \
@@ -91,13 +91,12 @@ docker run -d --name tdai-aio \
 | MCP（远程） | http://localhost/mcp-http | Agent 直连，无需下载 |
 | MCP（单文件） | http://localhost/mcp/server.mjs | 下载后 `node server.mjs` 以 stdio 启动 |
 | MemoryCore | http://localhost:8420 | 内核网关（元数据 / 鉴权） |
-| MemoryProxy | http://localhost:8096 | LLM 请求代理 |
 
-所有数据都在卷 `tdai-aio-data`（容器内 `/data`：`knowledge/` 的 knowledge.db + wiki 文件 + code-graph、`tdai-memory/` 内核数据、`tdai-memory-proxy/` 代理状态、`log/` 日志）。
+所有数据都在卷 `tdai-aio-data`（容器内 `/data`：`knowledge/` 的 knowledge.db + wiki 文件 + code-graph、`tdai-memory/` 内核数据、`log/` 日志）。
 
 ### 面板首次使用
 
-创建团队（会自动生成默认 Agent）→ 在团队页给 Agent 绑定 Wiki / CodeGraph 资产 → 到 API Key 页拿 `user_key`（`sk-mem-…`）。API Key 页同时给出 MCP 接入配置（方式一 / 方式二），复制到客户端即可。
+创建团队 → 在 Wiki / Code 页创建团队共享的知识资产 → 到「访问密钥」页拿 `user_key`（`sk-mem-…`）。该页同时给出 MCP 接入配置（方式一 / 方式二），复制到客户端即可。访问密钥用于登录 Panel 和 Core 元数据鉴权，不是大模型 API Key。
 
 ## 接入 Agent（MCP）
 
@@ -112,8 +111,7 @@ docker run -d --name tdai-aio \
       "headers": {
         "x-tdai-service-id": "default",
         "x-tdai-team-id": "<team-id>",
-        "x-tdai-user-key": "<user-key>",
-        "x-tdai-agent-id": "<agent-id>"
+        "x-tdai-user-key": "<user-key>"
       }
     }
   }
@@ -127,13 +125,13 @@ curl -O http://<host>/mcp/server.mjs
 node server.mjs      # 同样的值通过客户端配置的环境变量注入
 ```
 
-可用工具共 14 个，全部只读：
+可用工具共 13 个，全部只读：
 
 - `list_assets`
 - `code_search` / `code_explore` / `code_callers` / `code_callees` / `code_impact` / `code_node` / `code_status` / `code_files`
 - `wiki_search` / `wiki_read` / `wiki_list` / `wiki_graph`
 
-> `x-tdai-service-id` 填实例 ID（AIO 下为 `default`）；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表；`x-tdai-agent-id` 可选，用于限制只访问该 Agent 挂载的资产。
+> `x-tdai-service-id` 填实例 ID（AIO 下为 `default`）；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表。知识资产按团队共享，不再有 Agent 维度；`x-tdai-user-key` 目前由 Panel / Core 元数据校验，Knowledge Service 的查询接口不校验它。
 
 ## 从源码开发
 
@@ -144,7 +142,7 @@ node server.mjs      # 同样的值通过客户端配置的环境变量注入
 | `MemoryCore` | `npm install && npm run build`，再 `node --import tsx src/gateway/server.ts` | 8420 |
 | `MemoryKnowledge` | `pnpm install --ignore-workspace`，`cp .env.example .env`，`pnpm dev` | 8421 |
 | `MemoryPanel` | 后端 `pnpm dev`；前端 `cd web && npm run dev` | 8123 / 5173 |
-| `MemoryProxy` | `cp config.example.yaml config.yaml`，`npm run start:config` | 8096 |
+| `MemoryProxy` | `cp config.example.yaml config.yaml`，`npm run start:config` | 8096（可选；AIO 默认不启动） |
 
 ## 与上游同步
 

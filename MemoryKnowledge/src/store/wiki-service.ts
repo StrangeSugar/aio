@@ -100,7 +100,6 @@ export interface CreateWikiParams {
   source_url?: string;
   owner_user_id?: string;
   user_id?: string;
-  agent_id?: string;
   task_id?: string;
   visibility?: string;
   service_url?: string;
@@ -309,21 +308,6 @@ export class WikiService {
 
   count(serviceId: string, teamId: string, opts?: CountOpts): number {
     return this.store.countWikis(serviceId, teamId, opts);
-  }
-
-  /** 按 agent_id 查询绑定的 wiki 列表 */
-  listWikisByAgent(serviceId: string, agentId: string): WikiRow[] {
-    return this.store.listWikisByAgent(serviceId, agentId);
-  }
-
-  /** 绑定 wiki 到 agent */
-  allocate(serviceId: string, wikiId: string, agentId: string): void {
-    this.store.updateWikiAgentId(serviceId, wikiId, agentId);
-  }
-
-  /** 解绑 wiki 从 agent */
-  unbind(serviceId: string, wikiId: string): void {
-    this.store.unbindWiki(serviceId, wikiId);
   }
 
   /**

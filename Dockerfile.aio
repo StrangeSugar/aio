@@ -2,7 +2,7 @@
 # ──────────────────────────────────────────────────────────────────────
 # Agent Memory — All-in-One 单体生产镜像
 # ──────────────────────────────────────────────────────────────────────
-# 包含：MemoryCore + MemoryProxy + KnowledgeService + Panel + Web + MCP
+# 包含：MemoryCore + KnowledgeService + Panel + Web + MCP
 #
 # 构建：
 #   docker build -t agentmemory/aio:latest -f Dockerfile.aio .
@@ -14,7 +14,6 @@
 #     -p 8420:8420 \
 #     -p 8424:8424 \
 #     -p 8125:8125 \
-#     -p 8096:8096 \
 #     -e LLM_API_KEY=sk-xxx \
 #     -e LLM_BASE_URL=https://api.openai.com/v1 \
 #     -v tdai-aio-data:/data \
@@ -59,33 +58,6 @@ RUN --mount=type=cache,id=npm-cache-core,target=/root/.npm \
     npm install --no-save --ignore-scripts --no-audit --no-fund esbuild
 COPY MemoryCore/ ./
 RUN mkdir -p /data/tdai-memory /data/config
-
-# ═══ Stage 2: MemoryProxy 构建 ═══
-FROM node:22-slim AS proxy-builder
-
-ENV npm_config_registry=https://registry.npmmirror.com \
-    npm_config_disturl=https://npmmirror.com/mirrors/node
-
-ARG APT_MIRROR=deb.debian.org
-RUN if [ "$APT_MIRROR" != "deb.debian.org" ]; then \
-      sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources 2>/dev/null || \
-      sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list 2>/dev/null || true; \
-    fi
-
-RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt,sharing=locked \
-    apt-get update && apt-get install -y --no-install-recommends \
-      python3 make g++ ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN npm install -g npm@11 --no-audit --no-fund
-
-WORKDIR /build-proxy
-COPY MemoryProxy/package.json MemoryProxy/package-lock.json* ./
-RUN --mount=type=cache,id=npm-cache-proxy,target=/root/.npm \
-    npm install --no-audit --no-fund
-COPY MemoryProxy/ ./
-RUN mkdir -p /data/tdai-memory-proxy /data/config
 
 # ═══ Stage 3: Knowledge Service 构建 ═══
 FROM node:22-slim AS knowledge-builder
@@ -268,9 +240,6 @@ COPY --from=web-builder /build-web/dist /usr/share/nginx/html
 COPY --from=core-builder /build-core /opt/memory-core
 COPY --from=core-builder /data /data
 
-# ── 复制 MemoryProxy ──
-COPY --from=proxy-builder /build-proxy /opt/memory-proxy
-
 # ── 复制 Knowledge Service ──
 COPY --from=knowledge-builder /build-knowledge/dist /opt/knowledge/dist
 COPY --from=knowledge-builder /build-knowledge/node_modules /opt/knowledge/node_modules
@@ -295,7 +264,7 @@ COPY <<'EOF' /opt/start.sh
 set -euo pipefail
 
 # ── 目录准备 ──
-mkdir -p /data/tdai-memory /data/config /data/knowledge /data/tdai-memory-proxy /app/logs
+mkdir -p /data/tdai-memory /data/config /data/knowledge /app/logs
 
 # ── 1. 启动 MemoryCore ──
 echo "[aio] Starting MemoryCore on :8420..."
@@ -306,15 +275,6 @@ NODE_ENV=production \
   node --import tsx src/gateway/server.ts \
   >> /app/logs/memory-core.log 2>&1 &
 echo $! > /tmp/pid-core
-
-# ── 2. 启动 MemoryProxy ──
-echo "[aio] Starting MemoryProxy on :8096..."
-cd /opt/memory-proxy
-PROXY_DB_PATH=/data/tdai-memory-proxy/proxy.db \
-NODE_ENV=production \
-  node --import tsx/esm src/index.ts --config /data/config.yaml \
-  >> /app/logs/memory-proxy.log 2>&1 &
-echo $! > /tmp/pid-proxy
 
 # ── 3. 启动 Knowledge Service ──
 echo "[aio] Starting Knowledge Service on :8424..."
@@ -346,7 +306,7 @@ HOST=0.0.0.0 \
 NODE_ENV=production \
 METADATA_INSTANCES_CONFIG=./config/metadata-instances.json \
 KNOWLEDGE_SERVICE_URL=http://127.0.0.1:8424 \
-META_PROXY_URL=http://127.0.0.1:8096 \
+META_PROXY_URL=http://127.0.0.1:8420 \
 METADATA_REMOTE_TIMEOUT_MS=15000 \
 LOG_LEVEL=info \
   node dist/index.js \
@@ -387,7 +347,6 @@ check_health() {
 }
 
 check_health "MemoryCore" "http://127.0.0.1:8420/health" || true
-check_health "MemoryProxy" "http://127.0.0.1:8096/health" || true
 check_health "Knowledge" "http://127.0.0.1:8424/health" || true
 check_health "Panel" "http://127.0.0.1:8125/health" || true
 check_health "MCP-HTTP" "http://127.0.0.1:8426" || true
@@ -400,7 +359,6 @@ echo "  Web:        http://localhost:80"
 echo "  Panel API:  http://localhost:8125"
 echo "  Knowledge:  http://localhost:8424"
 echo "  Core:       http://localhost:8420"
-echo "  Proxy:      http://localhost:8096"
 echo "  MCP HTTP:   http://localhost/mcp-http"
 echo "  MCP 下载:    http://localhost/mcp/server.mjs"
 echo "═══════════════════════════════════════════════════"
@@ -412,7 +370,6 @@ wait -n
 # ── 如果有进程退出，记录并退出 ──
 echo "[aio] A service exited, shutting down..."
 kill $(cat /tmp/pid-core 2>/dev/null) 2>/dev/null || true
-kill $(cat /tmp/pid-proxy 2>/dev/null) 2>/dev/null || true
 kill $(cat /tmp/pid-knowledge 2>/dev/null) 2>/dev/null || true
 kill $(cat /tmp/pid-panel 2>/dev/null) 2>/dev/null || true
 kill $(cat /tmp/pid-mcp-http 2>/dev/null) 2>/dev/null || true
@@ -435,7 +392,7 @@ ENV NODE_ENV=production \
     GIT_SSL_NO_VERIFY=1
 
 # ── 端口 ──
-EXPOSE 80 8096 8125 8420 8424
+EXPOSE 80 8125 8420 8424
 
 # ── 数据卷 ──
 VOLUME ["/data"]
@@ -446,6 +403,6 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
       curl -fsS http://127.0.0.1:8125/health && \
       curl -fsS http://127.0.0.1:8424/health && \
       curl -fsS http://127.0.0.1:8420/health && \
-      curl -fsS http://127.0.0.1:8096/health || exit 1
+      curl -fsS http://127.0.0.1:8424/health || exit 1
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/opt/start.sh"]

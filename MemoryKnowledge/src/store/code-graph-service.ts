@@ -116,9 +116,12 @@ export interface CreateCodeGraphParams {
   repo_url: string;
   branch: string;
   repo_name?: string;
+  /** 私有仓库鉴权用户名（可选） */
+  username?: string;
+  /** 私有仓库鉴权密码（可选） */
+  password?: string;
   owner_user_id?: string;
   user_id?: string;
-  agent_id?: string;
   task_id?: string;
   visibility?: string;
 }
@@ -289,21 +292,6 @@ export class CodeGraphService {
 
   count(serviceId: string, teamId: string, opts?: CountOpts): number {
     return this.store.countCodeGraphs(serviceId, teamId, opts);
-  }
-
-  /** 按 agent_id 查询绑定的 code-graph 列表 */
-  listCodeGraphsByAgent(serviceId: string, agentId: string): CodeGraphRow[] {
-    return this.store.listCodeGraphsByAgent(serviceId, agentId);
-  }
-
-  /** 绑定 code-graph 到 agent */
-  allocate(serviceId: string, codeGraphId: string, agentId: string): void {
-    this.store.updateCodeGraphAgentId(serviceId, codeGraphId, agentId);
-  }
-
-  /** 解绑 code-graph 从 agent */
-  unbind(serviceId: string, codeGraphId: string): void {
-    this.store.unbindCodeGraph(serviceId, codeGraphId);
   }
 
   /**
