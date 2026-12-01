@@ -12,6 +12,7 @@
 
 import simpleGit, { CleanOptions, ResetMode } from "simple-git";
 import type { ISourceFetcher, FetchResult, SourceType } from "./types.js";
+import type { CodeGraphLastCommit } from "../store/types.js";
 
 /**
  * 内网 / 环回 / link-local 地址黑名单（标准网段）：
@@ -97,8 +98,8 @@ export class GitSourceFetcher implements ISourceFetcher {
       "--depth": 1,
       "--branch": branch,
     });
-    const version = await this.headCommit(localPath);
-    return { localPath, version, sourceType: "git" };
+    const head = await this.readHead(localPath);
+    return { localPath, version: head ? head.sha.slice(0, 12) : null, sourceType: "git", head: head ?? undefined };
   }
 
   async sync(sourceUrl: string, branch: string, localPath: string, username?: string, password?: string): Promise<FetchResult> {
@@ -110,15 +111,27 @@ export class GitSourceFetcher implements ISourceFetcher {
     // Bug 修复（方案 A）：clean 排除 .codegraph/，否则会删掉 codegraph 的索引库，
     // 导致增量 sync 永远失败、每次回退到全量 clone。
     await git.clean(CleanOptions.FORCE + CleanOptions.RECURSIVE, ["-e", ".codegraph"]);
-    const version = await this.headCommit(localPath);
-    return { localPath, version, sourceType: "git" };
+    const head = await this.readHead(localPath);
+    return { localPath, version: head ? head.sha.slice(0, 12) : null, sourceType: "git", head: head ?? undefined };
   }
 
   // ── 内部 helper ──
 
-  private async headCommit(localPath: string): Promise<string | null> {
+  /**
+   * 读取本地 checkout 的 HEAD 提交详情（详情页展示用）。
+   * 用 \x1f（不可见分隔符）拼字段，避免提交信息里的空格/换行干扰解析；取不到返回 null。
+   */
+  private async readHead(localPath: string): Promise<CodeGraphLastCommit | null> {
     try {
-      return (await simpleGit(localPath).revparse(["HEAD"])).trim().slice(0, 12);
+      const raw = await simpleGit(localPath).raw(["log", "-1", "--format=%H%x1f%s%x1f%an%x1f%aI"]);
+      const [sha, message, author, committedAt] = raw.split("\x1f");
+      if (!sha || !sha.trim()) return null;
+      return {
+        sha: sha.trim(),
+        message: (message ?? "").trim().slice(0, 500),
+        author: (author ?? "").trim(),
+        committed_at: (committedAt ?? "").trim(),
+      };
     } catch {
       return null;
     }

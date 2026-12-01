@@ -381,6 +381,35 @@
   gap: 8px 16px;
   align-items: baseline;
 }
+/* 最近提交：标题换行 + 第二行 sha / 作者 / 时间 */
+._codedetail-commit-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+._codedetail-commit-msg {
+  line-height: 18px;
+  word-break: break-word;
+}
+._codedetail-commit-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--tea-color-text-tertiary);
+}
+/* webhook 地址 / token 状态：长地址换行，按钮跟随 */
+._codedetail-webhook-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  word-break: break-all;
+}
+._codedetail-webhook-hint {
+  margin-top: 8px;
+  margin-bottom: 0;
+}
 
 /* ── 代码搜索 / 代码探索 ── */
 ._codedetail-hint {

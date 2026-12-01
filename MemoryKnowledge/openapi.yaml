@@ -44,6 +44,8 @@ tags:
     description: Wiki knowledge base management and querying.
   - name: Code-Graph
     description: Code repository indexing and structured code queries.
+  - name: Webhook
+    description: GitLab webhook receiver and per-repository secret token management.
 
 paths:
   # ═══════════════════════════════════════════════
@@ -746,6 +748,125 @@ paths:
         default:
           $ref: '#/components/responses/ErrorResponse'
 
+  # ═══════════════════════════════════════════════
+  # GitLab Webhook (2 endpoints)
+  # ═══════════════════════════════════════════════
+
+  /code-graph/webhook-secret:
+    post:
+      tags: [Webhook]
+      summary: Set or clear the GitLab webhook secret token of a code graph
+      description: |
+        Stores a per-repository Secret Token used to authenticate GitLab webhook
+        requests (`X-Gitlab-Token`). Only the boolean `webhook_secret_set` is ever
+        returned; the plaintext token is never echoed back.
+
+        - Non-empty string (8-200 printable ASCII, no whitespace) → enable webhook sync.
+        - Empty string or `null` → clear the token and disable webhook sync.
+      operationId: setCodeGraphWebhookSecret
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeGraphWebhookSecretRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          code_graph_id:
+                            type: string
+                          webhook_secret_set:
+                            type: boolean
+        '400':
+          description: Invalid token format
+        '404':
+          description: Code graph not found
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
+  /webhook/gitlab/{code_graph_id}:
+    post:
+      tags: [Webhook]
+      summary: GitLab webhook receiver — triggers one code graph sync
+      description: |
+        Configure this URL as a GitLab project webhook (Push events) and set the
+        same value as the "Secret token". Each push to the registered branch triggers
+        an incremental re-index; pushes to other branches are acknowledged and ignored.
+
+        Authentication: `X-Gitlab-Token` must match the repository's stored token
+        (constant-time compare). Code graphs without a token always answer 403.
+
+        GitLab only inspects the 2xx status, so "branch mismatch", "up-to-date" and
+        unsupported events return `200` with `data.ignored = true`. A build already
+        running is coalesced into one follow-up sync (`data.deferred = true`).
+
+        This endpoint is **not** tenant-scoped by `x-tdai-service-id`: the asset is
+        addressed by the `code_graph_id` in the path.
+      operationId: gitlabWebhook
+      security: []
+      parameters:
+        - name: code_graph_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        description: GitLab webhook payload (Push Hook / Merge Request Hook).
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '200':
+          description: Acknowledged (synced=false when ignored or already up to date)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponseEnvelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          synced:
+                            type: boolean
+                          ignored:
+                            type: boolean
+                          reason:
+                            type: string
+                          deferred:
+                            type: boolean
+                          branch:
+                            type: string
+                          commit_hash:
+                            type: string
+                            nullable: true
+        '202':
+          description: Sync queued (or deferred until the running build finishes)
+        '400':
+          description: Invalid code_graph_id or malformed JSON body
+        '403':
+          description: Missing/invalid X-Gitlab-Token, or webhook not configured
+        '404':
+          description: Code graph not found
+        '413':
+          description: Payload too large
+        default:
+          $ref: '#/components/responses/ErrorResponse'
+
 components:
   parameters:
     ServiceIdHeader:
@@ -1033,6 +1154,22 @@ components:
         edges:
           type: integer
 
+    CodeGraphLastCommit:
+      type: object
+      description: HEAD commit read from the local checkout (git log -1) at the last successful build.
+      properties:
+        sha:
+          type: string
+          description: Full commit SHA.
+        message:
+          type: string
+          description: Commit subject (single line, truncated to 500 chars).
+        author:
+          type: string
+        committed_at:
+          type: string
+          description: Author date in ISO 8601 (with the commit's timezone).
+
     CodeGraphDetail:
       type: object
       properties:
@@ -1072,6 +1209,14 @@ components:
           allOf:
             - $ref: '#/components/schemas/CodeGraphStats'
           nullable: true
+        last_commit:
+          allOf:
+            - $ref: '#/components/schemas/CodeGraphLastCommit'
+          nullable: true
+          description: HEAD commit captured at the last successful build (null for assets built before this field existed).
+        webhook_secret_set:
+          type: boolean
+          description: Whether a GitLab webhook secret token is configured. The plaintext token is never returned.
         last_sync_at:
           type: string
           nullable: true
@@ -1147,6 +1292,20 @@ components:
         user_id:
           type: string
           description: Requester user id, recorded in the audit log.
+
+    CodeGraphWebhookSecretRequest:
+      type: object
+      required: [code_graph_id, webhook_secret]
+      properties:
+        code_graph_id:
+          type: string
+        webhook_secret:
+          type: string
+          nullable: true
+          description: >-
+            Secret Token used to authenticate GitLab webhook calls. 8-200 printable
+            ASCII characters without whitespace. Empty string or null clears it.
+          maxLength: 200
 
     CodeGraphDeleteRequest:
       type: object

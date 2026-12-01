@@ -117,6 +117,14 @@ export interface BatchDeleteResult {
 
 // ── Code-Graph ──
 
+/** 最近一次建图 checkout 到的 HEAD 提交（详情页展示）。 */
+export interface CodeGraphLastCommit {
+  sha: string;
+  message: string;
+  author: string;
+  committed_at: string;
+}
+
 export interface CodeGraphDetail {
   code_graph_id: string;
   team_id: string;
@@ -131,6 +139,10 @@ export interface CodeGraphDetail {
   version: string;
   owner_user_id: string | null;
   stats: { files: number; nodes: number; edges: number } | null;
+  /** 最近一次建图 checkout 到的 HEAD 提交（老数据可能为 null）。 */
+  last_commit?: CodeGraphLastCommit | null;
+  /** 是否已配置 GitLab webhook Secret Token（只回布尔，不回传明文）。 */
+  webhook_secret_set?: boolean;
   last_sync_at: string | null;
   created_at: string;
   updated_at: string;
@@ -187,5 +199,10 @@ export interface KnowledgeClientPort {
   codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null }): Promise<CodeGraphDetail>;
   /** 切换分支：同一 code_graph_id 改 branch 并重新 clone + 全量建图。 */
   codeGraphUpdateBranch(codeGraphId: string, branch: string, userId?: string): Promise<CodeGraphDetail>;
+  /** 设置 / 清除 GitLab webhook Secret Token（null 或空串 = 关闭 webhook 同步）。 */
+  codeGraphSetWebhookSecret(
+    codeGraphId: string,
+    secret: string | null,
+  ): Promise<{ code_graph_id: string; webhook_secret_set: boolean }>;
   codeGraphQuery(codeGraphId: string, tool: string, params: Record<string, unknown>): Promise<CodeGraphToolResult>;
 }

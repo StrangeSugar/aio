@@ -13,7 +13,7 @@ import pLimit from "p-limit";
 import type { Db } from "./db/client.js";
 import { SqliteKnowledgeStore, type IKnowledgeStore } from "./store/index.js";
 import { WikiService, type WikiWorker } from "./store/index.js";
-import { CodeGraphService, type CodeGraphWorker } from "./store/index.js";
+import { CodeGraphService, type CodeGraphWorker, type CodeGraphBuildResult } from "./store/index.js";
 import { BuildQueue } from "./store/index.js";
 import {
   createLlmBindingStore,
@@ -130,12 +130,14 @@ export function createKnowledgeModule(config: KnowledgeModuleConfig): KnowledgeM
     const isExistingRepo = !forceFreshClone && existsSync(join(dir, ".git"));
     let didIncrementalSync = false;
     let version: string | null = null;
+    let head: CodeGraphBuildResult["lastCommit"];
 
     if (isExistingRepo) {
       try {
         setInternalStatus("fetching");
         const res = await fetcher.sync(repoUrl, branch, dir, username, password);
         version = res.version;
+        head = res.head;
 
         setInternalStatus("indexing");
         let instance = instancePool.get(codeGraphId);
@@ -170,6 +172,7 @@ export function createKnowledgeModule(config: KnowledgeModuleConfig): KnowledgeM
       setInternalStatus("cloning");
       const res = await fetcher.fetch(repoUrl, branch, stagingDir, username, password);
       version = res.version;
+      head = res.head;
 
       try {
         rmSync(dir, { recursive: true, force: true });
@@ -188,6 +191,7 @@ export function createKnowledgeModule(config: KnowledgeModuleConfig): KnowledgeM
       setInternalStatus("cloning");
       const res = await fetcher.fetch(repoUrl, branch, dir, username, password);
       version = res.version;
+      head = res.head;
 
       setInternalStatus("indexing");
       const instance = await indexProject(dir);
@@ -202,7 +206,7 @@ export function createKnowledgeModule(config: KnowledgeModuleConfig): KnowledgeM
     const stats = rawStats
       ? { files: rawStats.fileCount ?? rawStats.files ?? 0, nodes: rawStats.nodeCount ?? rawStats.nodes ?? 0, edges: rawStats.edgeCount ?? rawStats.edges ?? 0 }
       : undefined;
-    return { commitHash, stats };
+    return { commitHash, stats, lastCommit: head };
   };
 
   // ── Real wiki worker: ingest via wiki engine ──

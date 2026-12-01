@@ -8,6 +8,9 @@
 
 export type SourceType = "git" | "local" | "ftp";
 
+// 仅类型依赖（编译后擦除）：HEAD 提交信息与 code-graph 的落库结构保持同一份定义。
+import type { CodeGraphLastCommit } from "../store/types.js";
+
 export interface FetchResult {
   /** 源码落盘的本地目录（绝对路径）。 */
   localPath: string;
@@ -15,6 +18,8 @@ export interface FetchResult {
   version: string | null;
   /** 源协议类型。 */
   sourceType: SourceType;
+  /** 本地 checkout 的 HEAD 提交详情（详情页展示用；取不到时缺省）。 */
+  head?: CodeGraphLastCommit;
 }
 
 /**

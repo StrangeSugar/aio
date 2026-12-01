@@ -4,7 +4,7 @@
  * Shared by all Hono route modules to keep the HTTP layer thin.
  */
 
-import type { CodeGraphRow, WikiRow } from "./store/index.js";
+import type { CodeGraphLastCommit, CodeGraphRow, WikiRow } from "./store/index.js";
 
 // ───────────────────────── IdFields ─────────────────────────
 
@@ -149,6 +149,10 @@ export interface CodeGraphDetail {
   version: string;
   owner_user_id: string | null;
   stats: CodeGraphStats | null;
+  /** 最近一次建图 checkout 到的 HEAD 提交（老数据为 null）。 */
+  last_commit: CodeGraphLastCommit | null;
+  /** 是否已配置 GitLab webhook Secret Token（只回布尔，绝不回传明文）。 */
+  webhook_secret_set: boolean;
   last_sync_at: string | null;
   created_at: string;
   updated_at: string;
@@ -159,6 +163,14 @@ export function toCodeGraphDetail(row: CodeGraphRow): CodeGraphDetail {
   if (row.stats_json) {
     try {
       stats = JSON.parse(row.stats_json) as CodeGraphStats;
+    } catch {
+      // malformed json — treat as null
+    }
+  }
+  let lastCommit: CodeGraphLastCommit | null = null;
+  if (row.last_commit_json) {
+    try {
+      lastCommit = JSON.parse(row.last_commit_json) as CodeGraphLastCommit;
     } catch {
       // malformed json — treat as null
     }
@@ -177,6 +189,8 @@ export function toCodeGraphDetail(row: CodeGraphRow): CodeGraphDetail {
     version: toExternalVersion(row.version),
     owner_user_id: row.owner_user_id,
     stats,
+    last_commit: lastCommit,
+    webhook_secret_set: Boolean(row.webhook_secret),
     last_sync_at: row.last_sync_at,
     created_at: row.created_at,
     updated_at: row.updated_at,

@@ -126,6 +126,33 @@ export function registerKnowledgeCodeGraphRoutes(api: Hono, deps: PanelDeps): vo
     return runKs(c, () => kc.codeGraphUpdateBranch(cgId, branch, gate.userId));
   });
 
+  // C4c webhook-secret — 设置 / 清除 GitLab Webhook 的每仓库 Secret Token。
+  // 只传布尔回执，KS 侧同样不回传明文；空串 = 关闭该仓库的 webhook 同步。
+  api.post('/knowledge/code-graph/webhook-secret', mw, async (c) => {
+    const ctx = buildCtx(c);
+    const body = await readJson(c);
+    const cgId = str(body, 'code_graph_id');
+    if (!cgId) return respondControlError(c, 400, 'MISSING_CODE_GRAPH_ID');
+    const gate = await requireKnowledgeRead(deps, c, ctx, cgId, {
+      action: 'write',
+      allowInFlightCodeOwner: true,
+    });
+    if ('error' in gate) return gate.error;
+
+    const raw = body.webhook_secret;
+    if (raw !== undefined && raw !== null && typeof raw !== 'string') {
+      return respondControlError(c, 400, 'INVALID_WEBHOOK_SECRET');
+    }
+    const secret = typeof raw === 'string' ? raw.trim() : '';
+    // 与服务端一致：8~200 位可打印 ASCII，不含空白
+    if (secret !== '' && (secret.length < 8 || secret.length > 200 || !/^[\x21-\x7E]+$/.test(secret))) {
+      return respondControlError(c, 400, 'INVALID_WEBHOOK_SECRET');
+    }
+
+    const kc = deps.knowledgeClientFactory(ctx.instanceId);
+    return runKs(c, () => kc.codeGraphSetWebhookSecret(cgId, secret === '' ? null : secret));
+  });
+
   // C5 delete — 删 KS 侧资源（不再通过 MemoryProxy 级联删除）
   api.post('/knowledge/code-graph/delete', mw, async (c) => {
     const ctx = buildCtx(c);

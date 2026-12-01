@@ -28,6 +28,10 @@ export const knowledgeCodeGraph = sqliteTable(
     username: text("username"),
     /** 私有仓库鉴权密码（可选） */
     password: text("password"),
+    /** GitLab Webhook Secret Token（可选；为空表示该仓库未开启 webhook 同步） */
+    webhookSecret: text("webhook_secret"),
+    /** 最近一次建图时的 HEAD 提交信息（JSON：sha/message/author/committed_at） */
+    lastCommitJson: text("last_commit_json"),
     commitHash: text("commit_hash"),
     ownerUserId: text("owner_user_id"),
     userId: text("user_id"),

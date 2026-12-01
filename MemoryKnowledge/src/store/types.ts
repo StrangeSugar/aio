@@ -27,6 +27,21 @@ export type WikiStatus = SyncStatus | "draft";
 
 // ───────────────────────── Code-Graph ─────────────────────────
 
+/**
+ * 最近一次建图时 checkout 的 HEAD 提交信息（详情页展示用）。
+ * 由 worker 从本地 checkout 的 `git log -1` 读出来，随 ready 状态一起落库。
+ */
+export interface CodeGraphLastCommit {
+  /** 完整 commit sha。 */
+  sha: string;
+  /** 提交标题（单行，超长已截断）。 */
+  message: string;
+  /** 作者名。 */
+  author: string;
+  /** 提交时间（ISO 8601，保留提交时区）。 */
+  committed_at: string;
+}
+
 export interface CodeGraphRow {
   code_graph_id: string;
   service_id: string;
@@ -38,6 +53,10 @@ export interface CodeGraphRow {
   username?: string | null;
   /** 私有仓库鉴权密码（可选） */
   password?: string | null;
+  /** GitLab Webhook Secret Token（可选；为空表示未开启 webhook 同步）。只在 webhook 校验时读取，不回传客户端。 */
+  webhook_secret?: string | null;
+  /** 最近一次建图时的 HEAD 提交（JSON），明细见 CodeGraphLastCommit。 */
+  last_commit_json?: string | null;
   commit_hash: string | null;
   owner_user_id: string | null;
   user_id: string | null;
@@ -79,6 +98,8 @@ export interface CodeGraphStatusPatch {
   internal_status?: string | null;
   sync_error?: string | null;
   commit_hash?: string | null;
+  /** 最近一次建图时的 HEAD 提交（JSON 字符串，null 表示清空）。 */
+  last_commit_json?: string | null;
   last_sync_at?: string | null;
   stats_json?: string | null;
   service_url?: string | null;
@@ -220,6 +241,14 @@ export interface IKnowledgeStore {
   createCodeGraph(input: CreateCodeGraphInput): CreateResult<CodeGraphRow>;
   getCodeGraph(serviceId: string, teamId: string, codeGraphId: string): CodeGraphRow | null;
   getCodeGraphById(serviceId: string, codeGraphId: string): CodeGraphRow | null;
+  /**
+   * 仅按全局唯一主键查询，**不带租户过滤** —— 只给 GitLab webhook 使用：
+   * webhook 请求里没有 service_id，只有 URL 上的 code_graph_id（token 另行校验）。
+   * 其它业务路径一律用 getCodeGraphById / getCodeGraph 收敛租户。
+   */
+  getCodeGraphByGlobalId(codeGraphId: string): CodeGraphRow | null;
+  /** 写入/清除 GitLab webhook Secret Token（null 或空串表示关闭 webhook 同步）。 */
+  setCodeGraphWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean;
   /** 按 (service_id, team_id, repo_url, branch) 查未删除资产 —— 分支切换的唯一性冲突检测。 */
   findCodeGraphByRepoBranch(
     serviceId: string,

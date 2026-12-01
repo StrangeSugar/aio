@@ -8,6 +8,7 @@ export type {
   SyncStatus,
   WikiStatus,
   CodeGraphRow,
+  CodeGraphLastCommit,
   CreateCodeGraphInput,
   CodeGraphStatusPatch,
   CodeGraphMetaPatch,

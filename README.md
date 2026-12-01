@@ -98,6 +98,19 @@ docker run -d --name tdai-aio \
 
 创建团队 → 在 Wiki / Code 页创建团队共享的知识资产 → 到「访问密钥」页拿 `user_key`（`sk-mem-…`）。该页同时给出 MCP 接入配置（方式一 / 方式二），复制到客户端即可。访问密钥用于登录 Panel 和 Core 元数据鉴权，不是大模型 API Key。
 
+### GitLab Webhook 自动同步（代码图谱）
+
+代码图谱支持由 GitLab 推送自动触发同步，不必开启定时扫描：
+
+1. 面板 → Code → 打开某个仓库详情，复制「Webhook」一行的地址，形如 `http://<host>/v3/webhook/gitlab/<code_graph_id>`；
+2. 点「Token」行的「配置」，生成或填写一个 Token 并保存——它就是 GitLab 的 Secret token，保存后不再回显；
+3. GitLab 项目 → **Settings → Webhooks**：URL 填第 1 步的地址，Secret token 填第 2 步的值，勾选 **Push events**，保存。
+
+之后每次推送到该仓库注册的分支都会触发一次增量重建（`pending → processing → ready`，`commit_hash` / `last_sync_at` 随之更新）。推其它分支、删分支、tag 推送都会返回 200 并被忽略；构建期间连续推送会合并成一次补同步，不会丢掉最新 commit。
+
+> 地址里带 `code_graph_id`，所以 Token 是每仓库独立的；未配置 Token 的仓库一律 403。该端点只校验 `X-Gitlab-Token`，不校验 `x-tdai-service-id`。
+> 内网 nginx 默认 `client_max_body_size 1m`，如果单次 push 的 payload 超过 1MB 会被 413（GitLab 会判失败并自动停用 webhook），可在 `/v3/` 的 location 里调大。
+
 ## 接入 Agent（MCP）
 
 **方式一：远程 HTTP（推荐，无需下载）**

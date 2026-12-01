@@ -43,6 +43,11 @@ export function useCodeSources() {
   const [formNewBranch, setFormNewBranch] = useState('');
   const [switchingBranch, setSwitchingBranch] = useState(false);
 
+  // GitLab webhook Token 弹窗
+  const [webhookOpen, setWebhookOpen] = useState(false);
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [savingWebhook, setSavingWebhook] = useState(false);
+
   const { activeTeamId, activeTeam } = useTeams();
   const currentUser = readAuth()?.user_id ?? '';
 
@@ -335,6 +340,45 @@ export function useCodeSources() {
     }
   };
 
+  // ── GitLab webhook Token ──
+
+  const openWebhookModal = () => {
+    setWebhookSecret('');
+    setWebhookOpen(true);
+  };
+
+  const closeWebhookModal = () => {
+    if (savingWebhook) return;
+    setWebhookOpen(false);
+    setWebhookSecret('');
+  };
+
+  /** 就地更新详情/在途列表里的 webhook 配置标记，避免整表重新拉取导致详情闪烁。 */
+  const patchWebhookFlag = (cgId: string, configured: boolean) => {
+    const patch = (list: CodeGraphDetail[]) =>
+      list.map((s) => (s.code_graph_id === cgId ? { ...s, webhook_secret_set: configured } : s));
+    setSources(patch);
+    setInFlight(patch);
+  };
+
+  /** 保存（secret 非空）或清除（空串）webhook Secret Token。 */
+  const handleSaveWebhookSecret = async (secret: string) => {
+    const cgId = selectedCgId;
+    if (!cgId) return;
+    setSavingWebhook(true);
+    try {
+      const res = await knowledgeApi.code.setWebhookSecret(cgId, secret);
+      patchWebhookFlag(cgId, res.webhook_secret_set);
+      setWebhookOpen(false);
+      setWebhookSecret('');
+      tea.notify.success(secret ? t('code.webhook.saved') : t('code.webhook.cleared'));
+    } catch (e: any) {
+      tea.notify.error(e);
+    } finally {
+      setSavingWebhook(false);
+    }
+  };
+
   const openDetail = (cgId: string) => {
     setSelectedCgId(cgId);
     setSearchQuery('');
@@ -419,6 +463,14 @@ export function useCodeSources() {
     openBranchModal,
     closeBranchModal,
     handleChangeBranch,
+    // gitlab webhook
+    webhookOpen,
+    webhookSecret,
+    setWebhookSecret,
+    savingWebhook,
+    openWebhookModal,
+    closeWebhookModal,
+    handleSaveWebhookSecret,
     // detail
     searchQuery,
     setSearchQuery,

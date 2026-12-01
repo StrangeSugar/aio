@@ -167,6 +167,20 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
     return row ? this.mapCgRow(row) : null;
   }
 
+  /**
+   * 仅按主键查询，**不带 service_id 过滤** —— 仅供 GitLab webhook 使用：
+   * webhook 请求只有 URL 上的 code_graph_id（token 在路由层另行校验），没有租户头。
+   * 其它业务路径一律走 getCodeGraphById / getCodeGraph。
+   */
+  getCodeGraphByGlobalId(codeGraphId: string): CodeGraphRow | null {
+    const row = this.db
+      .select()
+      .from(knowledgeCodeGraph)
+      .where(eq(knowledgeCodeGraph.codeGraphId, codeGraphId))
+      .get();
+    return row ? this.mapCgRow(row) : null;
+  }
+
   /** 同 team 同仓库同分支的未删除资产（分支切换冲突检测，对齐 idx_kcg_team_repo_branch）。 */
   findCodeGraphByRepoBranch(
     serviceId: string,
@@ -232,6 +246,7 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
     if (patch.internal_status !== undefined) set.internalStatus = patch.internal_status;
     if (patch.sync_error !== undefined) set.syncError = patch.sync_error;
     if (patch.commit_hash !== undefined) set.commitHash = patch.commit_hash;
+    if (patch.last_commit_json !== undefined) set.lastCommitJson = patch.last_commit_json;
     if (patch.stats_json !== undefined) set.statsJson = patch.stats_json;
     if (patch.last_sync_at !== undefined) set.lastSyncAt = patch.last_sync_at;
     if (patch.service_url !== undefined) set.serviceUrl = patch.service_url;
@@ -249,6 +264,26 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
         ),
       )
       .run();
+  }
+
+  /**
+   * 写入 / 清除 webhook Secret Token。空串按"清除"处理（= 关闭该仓库的 webhook 同步）。
+   * 返回是否命中未删除的资产（service_id 不匹配返回 false）。
+   */
+  setCodeGraphWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean {
+    const value = secret && secret.length > 0 ? secret : null;
+    const result = this.db
+      .update(knowledgeCodeGraph)
+      .set({ webhookSecret: value, updatedAt: nowIso() })
+      .where(
+        and(
+          eq(knowledgeCodeGraph.codeGraphId, codeGraphId),
+          eq(knowledgeCodeGraph.serviceId, serviceId),
+          isNull(knowledgeCodeGraph.deletedAt),
+        ),
+      )
+      .run();
+    return result.changes > 0;
   }
 
   /** Hard delete; memory/team mismatch returns false. */
@@ -627,6 +662,8 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
       branch: r.branch,
       username: r.username ?? null,
       password: r.password ?? null,
+      webhook_secret: r.webhookSecret ?? null,
+      last_commit_json: r.lastCommitJson ?? null,
       commit_hash: r.commitHash,
       owner_user_id: r.ownerUserId,
       user_id: r.userId,

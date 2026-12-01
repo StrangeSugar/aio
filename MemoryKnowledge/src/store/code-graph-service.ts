@@ -22,6 +22,7 @@ import { rmSync } from "node:fs";
 
 import type {
   AuditAction,
+  CodeGraphLastCommit,
   CodeGraphRow,
   IKnowledgeStore,
   ListOpts,
@@ -53,6 +54,8 @@ export interface CodeGraphBuildContext {
 export interface CodeGraphBuildResult {
   commitHash?: string;
   stats?: { files: number; nodes: number; edges: number };
+  /** 本次建图 checkout 到的 HEAD 提交（详情页展示）。 */
+  lastCommit?: CodeGraphLastCommit;
 }
 
 export type CodeGraphWorker = (ctx: CodeGraphBuildContext) => Promise<CodeGraphBuildResult>;
@@ -181,7 +184,13 @@ export class CodeGraphService {
   }
 
   /** 重新拉取 + 重建（管控显式触发）。memory/team 不匹配返回 not_found；pending/processing 返回 busy。 */
-  sync(serviceId: string, teamId: string, codeGraphId: string, requesterUserId?: string): SyncResult {
+  sync(
+    serviceId: string,
+    teamId: string,
+    codeGraphId: string,
+    requesterUserId?: string,
+    reason = "manual sync",
+  ): SyncResult {
     const row = this.store.getCodeGraph(serviceId, teamId, codeGraphId);
     if (!row) return { kind: "not_found" };
     // 并发拒绝：正在排队/执行中直接拒绝，不覆盖状态、不重复入队、不写 audit。
@@ -195,10 +204,18 @@ export class CodeGraphService {
       sync_error: null,
       version: nextVersion,
     });
-    this.audit({ ...row, version: nextVersion }, "ingest", "manual sync", requesterUserId);
+    this.audit({ ...row, version: nextVersion }, "ingest", reason, requesterUserId);
     const fresh = this.store.getCodeGraph(serviceId, teamId, codeGraphId);
     if (fresh) this.enqueueBuild(fresh);
     return fresh ? { kind: "ok", row: fresh } : { kind: "not_found" };
+  }
+
+  /**
+   * 设置 / 清除 GitLab webhook Secret Token（null 或空串 = 关闭该仓库的 webhook 同步）。
+   * 返回 false 表示资产不存在或 service_id 不匹配。
+   */
+  setWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean {
+    return this.store.setCodeGraphWebhookSecret(serviceId, codeGraphId, secret);
   }
 
   /**
@@ -432,6 +449,7 @@ export class CodeGraphService {
         internal_status: null,
         sync_error: null,
         commit_hash: result.commitHash ?? null,
+        last_commit_json: result.lastCommit ? JSON.stringify(result.lastCommit) : null,
         stats_json: result.stats ? JSON.stringify(result.stats) : null,
         last_sync_at: new Date().toISOString(),
       });

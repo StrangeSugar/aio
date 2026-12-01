@@ -202,6 +202,8 @@ server {
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # GitLab webhook 的 push payload 含 commits 数组，默认 1m 可能不够（413 会被 GitLab 判失败）
+        client_max_body_size 2m;
     }
 
     # MCP 单文件下载

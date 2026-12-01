@@ -194,6 +194,16 @@ export class HttpKnowledgeClient implements KnowledgeClientPort {
     });
   }
 
+  async codeGraphSetWebhookSecret(
+    codeGraphId: string,
+    secret: string | null,
+  ): Promise<{ code_graph_id: string; webhook_secret_set: boolean }> {
+    return this.post('/v3/code-graph/webhook-secret', {
+      code_graph_id: codeGraphId,
+      webhook_secret: secret ?? '',
+    });
+  }
+
   async codeGraphQuery(codeGraphId: string, tool: string, params: Record<string, unknown>): Promise<CodeGraphToolResult> {
     return this.post(`/v3/code-graph/${tool}`, { code_graph_id: codeGraphId, ...params });
   }

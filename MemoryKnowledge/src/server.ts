@@ -27,6 +27,7 @@ import { createToolsRoutes } from "./routes/tools.js";
 import { createHealthRoutes } from "./routes/health.js";
 import { createLlmBindingRoutes } from "./routes/llm-binding.js";
 import { createAutoSyncRoutes } from "./routes/auto-sync.js";
+import { createWebhookRoutes } from "./routes/webhook.js";
 import { accessLog } from "./middleware/response-envelope.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { createLogger } from "./logger.js";
@@ -98,6 +99,12 @@ export function createApp() {
   api.route("/", createAutoSyncRoutes({
     scheduler: knowledgeModule.autoSyncScheduler,
     config: knowledgeModule.autoSyncConfig,
+  }));
+
+  // webhook — GitLab 推送触发单仓库同步（每仓库独立 Secret Token）
+  api.route("/", createWebhookRoutes({
+    store: knowledgeModule.store,
+    cgService: knowledgeModule.cgService,
   }));
 
   app.route(config.apiPrefix, api);
