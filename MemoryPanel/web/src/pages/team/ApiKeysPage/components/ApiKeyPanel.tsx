@@ -292,8 +292,8 @@ export default function ApiKeyPanel() {
         再以 node 拉起进程；服务端以 stdio 与 agent 通信，同时把工具调用转发到
         Knowledge Service 的 HTTP API（/v3）。
         基址取当前页面 origin（nginx 同时代理 /v3/ 与 /mcp/）。
-        环境变量：TDAI_SERVICE_ID（实例隔离）、TDAI_TEAM_ID（团队隔离）、
-        TDAI_USER_KEY（认证）。
+        环境变量：TDAI_SERVICE_ID（实例隔离）、TDAI_TEAM_ID（团队隔离）。
+        知识查询链路不校验 user-key，故不下发 TDAI_USER_KEY。
       */}
       <Card>
         <Card.Body title={t('apiKey.mcp.title')}>
@@ -334,7 +334,6 @@ export default function ApiKeyPanel() {
                       headers: {
                         'x-tdai-service-id': iid,
                         'x-tdai-team-id': teamId,
-                        'x-tdai-user-key': '<your-user-key>',
                       },
                     },
                   },
@@ -357,7 +356,6 @@ export default function ApiKeyPanel() {
                         KNOWLEDGE_API_URL: base,
                         TDAI_SERVICE_ID: iid,
                         TDAI_TEAM_ID: teamId,
-                        TDAI_USER_KEY: '<your-user-key>',
                       },
                     },
                   },
@@ -369,7 +367,6 @@ export default function ApiKeyPanel() {
                 `KNOWLEDGE_API_URL=${base}`,
                 `TDAI_SERVICE_ID=${iid}`,
                 `TDAI_TEAM_ID=${teamId}`,
-                `TDAI_USER_KEY=<your-user-key>`,
               ];
               return (
                 <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 12 }}>

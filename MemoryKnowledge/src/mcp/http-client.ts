@@ -14,7 +14,7 @@ export interface HttpClientOptions {
   baseUrl: string;
   /** Optional bearer token for auth. */
   token?: string;
-  /** Optional headers injected into every request (e.g. x-tdai-service-id, x-tdai-user-key). */
+  /** Optional headers injected into every request (e.g. x-tdai-service-id, x-tdai-team-id). */
   headers?: Record<string, string>;
 }
 

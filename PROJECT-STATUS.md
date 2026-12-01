@@ -27,7 +27,8 @@ Agent 知识台 monorepo，为 LLM Agent 提供 CodeGraph / Wiki 知识服务。
 | `KNOWLEDGE_API_URL` | KS HTTP 地址（如 `http://<host>:8424` 或经 nginx 的 80 端口） |
 | `TDAI_SERVICE_ID` | → `x-tdai-service-id`（实例隔离，AIO 下为 `default`） |
 | `TDAI_TEAM_ID` | → `list_assets` 的 body.team_id（**填当前团队 team-xxx**，不是 instance id） |
-| `TDAI_USER_KEY` | → `x-tdai-user-key`（用户认证，本页创建的 User_Key） |
+
+知识查询链路不校验 user-key，无需配置 `TDAI_USER_KEY`。
 
 ### 并行机制（非 MCP）
 
@@ -58,7 +59,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
 
 **方式一：远程 HTTP MCP（streamable HTTP，推荐，无需下载）**
 
-容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），认证头（`x-tdai-service-id` / `x-tdai-team-id` / `x-tdai-user-key`）按会话捕获并透传到 KS `/v3`。
+容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），上下文头（`x-tdai-service-id` / `x-tdai-team-id`）按会话捕获并透传到 KS `/v3`；查询接口不校验 user-key，客户端无需配置密钥。
 
 ```json
 {
@@ -66,7 +67,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
     "tdai-knowledge": {
       "type": "http",
       "url": "http://<host>/mcp-http",
-      "headers": { "x-tdai-service-id": "<instance-id>", "x-tdai-team-id": "<team-id>", "x-tdai-user-key": "<user-key>" }
+      "headers": { "x-tdai-service-id": "<instance-id>", "x-tdai-team-id": "<team-id>" }
     }
   }
 }

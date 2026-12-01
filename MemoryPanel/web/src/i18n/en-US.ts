@@ -1066,7 +1066,7 @@ export const enUS = {
     'Expose Knowledge Service knowledge query tools to LLM agents via MCP (Model Context Protocol). Two ways: ' +
     '1) HTTP remote access (recommended — no download, no local node, just a URL in your client); ' +
     '2) curl the single-file server and run it with node (fallback for clients without HTTP MCP support). ' +
-    'TDAI_USER_KEY is an access key created on this page; TDAI_TEAM_ID is the current team; knowledge assets are shared across the team.',
+    'TDAI_SERVICE_ID is the instance ID; TDAI_TEAM_ID is the current team; knowledge assets are shared across the team and no key is needed.',
   'apiKey.mcp.httpLabel': 'Option 1 (recommended): HTTP remote access (no download)',
   'apiKey.mcp.httpHint':
     'The client connects to the MCP service by URL — no file download or dependency install needed. ' +

@@ -5,9 +5,10 @@
  * (the SDK Server/transport are single-client by design), routed by the
  * `Mcp-Session-Id` header. Many agents can connect to one URL concurrently.
  *
- * Auth & tenancy: clients send x-tdai-* headers (x-tdai-service-id, x-tdai-team-id,
- * x-tdai-user-key). Captured per session and injected into the
- * upstream Knowledge Service calls via callApi().
+ * Auth & tenancy: clients send x-tdai-* headers (x-tdai-service-id, x-tdai-team-id).
+ * Captured per session and injected into the upstream Knowledge Service calls
+ * via callApi(). The knowledge query API does not validate x-tdai-user-key, so
+ * clients no longer need to send one.
  *
  * Usage:
  *   MCP_HTTP_PORT=8426 KNOWLEDGE_API_URL=http://localhost:8421 node dist/mcp/http-server.mjs
@@ -41,7 +42,6 @@ const log = createLogger("mcp-http-server");
 const TD_HEADERS = [
   "x-tdai-service-id",
   "x-tdai-team-id",
-  "x-tdai-user-key",
   "x-tdai-agent-source",
 ] as const;
 
@@ -203,7 +203,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const teamHeaders: Record<string, string> = {};
   if (process.env.TDAI_SERVICE_ID) teamHeaders["x-tdai-service-id"] = process.env.TDAI_SERVICE_ID;
-  if (process.env.TDAI_USER_KEY) teamHeaders["x-tdai-user-key"] = process.env.TDAI_USER_KEY;
 
   log.info(`MCP HTTP server starting, port=${port}, API URL: ${baseUrl}`);
 

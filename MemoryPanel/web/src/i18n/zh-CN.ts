@@ -1032,7 +1032,7 @@ export const zhCN = {
     '通过 MCP (Model Context Protocol) 将 Knowledge Service 的知识查询工具暴露给 LLM agent。两种接入方式：' +
     '① HTTP 远程接入（推荐，无需下载、无需本地 node，直接在客户端配置 URL）；' +
     '② curl 下载单文件 + node 本地运行（备选，兼容不支持 HTTP MCP 的客户端）。' +
-    'TDAI_USER_KEY 填本页创建的访问密钥，TDAI_TEAM_ID 为当前团队；知识资产按团队共享。',
+    'TDAI_SERVICE_ID 为实例 ID，TDAI_TEAM_ID 为当前团队；知识资产按团队共享，无需配置密钥。',
   'apiKey.mcp.httpLabel': '方式一（推荐）：HTTP 远程接入（无需下载）',
   'apiKey.mcp.httpHint':
     '客户端通过 URL 直连 MCP 服务，无需下载文件或安装依赖。注意：各客户端 HTTP MCP 配置写法略有差异（Claude Code / Cursor 用 type:http + headers；OpenCode 用 type:remote），请按需调整。',

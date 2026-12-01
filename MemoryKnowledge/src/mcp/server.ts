@@ -101,10 +101,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // 上下文环境变量（由客户端 agent 配置 MCP 时注入）
   // TDAI_SERVICE_ID: 实例 ID（如 default），对应 x-tdai-service-id header
   // TDAI_TEAM_ID: 团队 ID，传请求 body 的 team_id 字段
-  // TDAI_USER_KEY: 用户密钥，对应 x-tdai-user-key header（认证）
+  // 知识查询接口不校验 user-key，无需配置 TDAI_USER_KEY
   const teamHeaders: Record<string, string> = {};
   if (process.env.TDAI_SERVICE_ID) teamHeaders["x-tdai-service-id"] = process.env.TDAI_SERVICE_ID;
-  if (process.env.TDAI_USER_KEY) teamHeaders["x-tdai-user-key"] = process.env.TDAI_USER_KEY;
 
   log.info(`MCP server starting, API URL: ${baseUrl}, serviceId: ${process.env.TDAI_SERVICE_ID || "(none)"}, teamId: ${process.env.TDAI_TEAM_ID || "(none)"}`);
 

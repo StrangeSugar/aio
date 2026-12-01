@@ -110,8 +110,7 @@ docker run -d --name tdai-aio \
       "url": "http://<host>/mcp-http",
       "headers": {
         "x-tdai-service-id": "default",
-        "x-tdai-team-id": "<team-id>",
-        "x-tdai-user-key": "<user-key>"
+        "x-tdai-team-id": "<team-id>"
       }
     }
   }
@@ -131,7 +130,7 @@ node server.mjs      # 同样的值通过客户端配置的环境变量注入
 - `code_search` / `code_explore` / `code_callers` / `code_callees` / `code_impact` / `code_node` / `code_status` / `code_files`
 - `wiki_search` / `wiki_read` / `wiki_list` / `wiki_graph`
 
-> `x-tdai-service-id` 填实例 ID（AIO 下为 `default`）；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表。知识资产按团队共享，不再有 Agent 维度；`x-tdai-user-key` 目前由 Panel / Core 元数据校验，Knowledge Service 的查询接口不校验它。
+> `x-tdai-service-id` 填实例 ID（AIO 下为 `default`），缺失会直接报 `x-tdai-service-id header is required`；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表。知识资产按团队共享，不再有 Agent 维度，也不需要 `x-tdai-user-key`——Knowledge Service 的查询接口不校验它（该 header 只被 MemoryCore 的 `/v3/meta/*` 使用）。
 
 ## 从源码开发
 
