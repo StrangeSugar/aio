@@ -24,8 +24,8 @@ import { createWikiSourceManager, type WikiSourceManager } from "./engines/wiki/
 import { indexProject, openIndex, syncIndex, getStats, closeIndex, type CodeGraphInstance } from "./engines/code/index.js";
 import { SourceFetcherRegistry } from "./source-fetcher/index.js";
 import { createLogger } from "./logger.js";
-import type { LlmConfig } from "./config.js";
-import { getGlobalLlmConcurrency } from "./config.js";
+import type { LlmConfig, GitAuth } from "./config.js";
+import { getGlobalLlmConcurrency, resolveGitAuth } from "./config.js";
 import { buildProgressFn } from "./callback.js";
 import { AutoSyncScheduler, resolveAutoSyncConfig, type AutoSyncConfig } from "./store/auto-sync-scheduler.js";
 
@@ -41,6 +41,8 @@ export interface KnowledgeModuleConfig {
   db: Db;
   /** LLM configuration for wiki ingest. */
   llmConfig: LlmConfig;
+  /** 私有仓库 Git 凭据（环境变量优先，未配置时回退仓库行内旧凭据）。 */
+  gitAuth?: GitAuth;
   /** TMC callback URL for status notifications (empty = no callback). */
   tmcCallbackUrl?: string;
   /** Optional: externally injected wiki worker (for testing). */
@@ -117,9 +119,24 @@ export function createKnowledgeModule(config: KnowledgeModuleConfig): KnowledgeM
 
   // ── Real code-graph worker: fetch/sync via SourceFetcher + index ──
   const realCodeWorker: CodeGraphWorker = async (ctx) => {
-    const { dir, repoUrl, branch, codeGraphId, username, password, forceFreshClone, setInternalStatus } = ctx;
+    const {
+      dir,
+      repoUrl,
+      branch,
+      codeGraphId,
+      username: legacyUsername,
+      password: legacyPassword,
+      forceFreshClone,
+      setInternalStatus,
+    } = ctx;
+    const gitAuth = resolveGitAuth(
+      { username: legacyUsername, password: legacyPassword },
+      config.gitAuth,
+    );
+    const username = gitAuth.username;
+    const password = gitAuth.password;
     log.info(
-      `[code-graph] worker start: ${codeGraphId} repo=${repoUrl} branch=${branch} fresh=${forceFreshClone ? 'yes' : 'no'} username=${username ? '***' : 'none'} password=${password ? '***' : 'none'}`,
+      `[code-graph] worker start: ${codeGraphId} repo=${repoUrl} branch=${branch} fresh=${forceFreshClone ? 'yes' : 'no'} username=${username ? '***' : 'none'} password=${password ? '***' : 'none'} auth=${config.gitAuth?.username ? 'env' : 'legacy'}`,
     );
 
     // Resolve protocol-specific fetcher (validates url: https-only + SSRF blocklist).

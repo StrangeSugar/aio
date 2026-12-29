@@ -71,6 +71,10 @@ LLM_MODEL=gpt-4o-mini
 
 # Knowledge Service 公网地址（Agent 回调用）
 KNOWLEDGE_PUBLIC_BASE_URL=http://your-server-ip:8424/v3
+
+# 私有 Git 仓库鉴权（可选，全局默认；未配置时回退已有仓库的旧凭据）
+GIT_USERNAME=your-git-username
+GIT_PASSWORD=your-git-token   # 可填 Access Token
 ```
 
 ### 2. 启动全部服务
@@ -168,7 +172,7 @@ tar xzf mcp-server.tar.gz
 # 在各 IDE 的 MCP 配置中指向 mcp-server/dist/mcp/server.mjs
 ```
 
-客户端的环境变量：`KNOWLEDGE_API_URL`（Knowledge Service 地址）、`TDAI_SERVICE_ID`（实例 ID）、`TDAI_TEAM_ID`（当前团队）。查询接口不校验 user-key，无需 `TDAI_USER_KEY`。这些值仍需只写在客户端本地的 MCP 配置里。
+客户端的环境变量：`KNOWLEDGE_API_URL`（Knowledge Service 地址）、`TDAI_TEAM_ID`（当前团队）、`TDAI_SERVICE_ID`（实例 ID，可选，缺省为 `default`，多实例部署需显式指定）。查询接口不校验 user-key，无需 `TDAI_USER_KEY`。这些值仍需只写在客户端本地的 MCP 配置里。
 
 ## 常见问题
 

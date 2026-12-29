@@ -44,6 +44,8 @@ export const knowledgeCodeGraph = sqliteTable(
     statsJson: text("stats_json"),
     serviceUrl: text("service_url"),
     summary: text("summary"),
+    /** 用户填写的仓库说明（供 MCP list_assets 展示给 Agent 选择仓库，不被自动 summary 覆盖） */
+    description: text("description"),
     version: integer("version").notNull().default(0),
     lastSyncAt: text("last_sync_at"),
     createdAt: text("created_at").notNull(),

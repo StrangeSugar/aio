@@ -210,6 +210,14 @@ export function createCodeGraphRoutes(deps: CodeGraphRouteDeps): Hono {
     // 以 "-" 开头的分支名会被 git 当成命令行选项；simple-git 用参数数组也无法规避。
     if (branch.startsWith("-")) return c.json(wrapError(400, "branch is invalid"), 400);
     const repoName = typeof body.repo_name === "string" ? body.repo_name : undefined;
+    const rawDescription = body.description;
+    if (rawDescription !== undefined && rawDescription !== null && typeof rawDescription !== "string") {
+      return c.json(wrapError(400, "description must be a string"), 400);
+    }
+    const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
+    if (description.length > 500) {
+      return c.json(wrapError(400, "description exceeds max length 500"), 400);
+    }
     const username = typeof body.username === "string" ? body.username : undefined;
     const password = typeof body.password === "string" ? body.password : undefined;
 
@@ -219,6 +227,7 @@ export function createCodeGraphRoutes(deps: CodeGraphRouteDeps): Hono {
       repo_url: repoUrl,
       branch,
       repo_name: repoName,
+      description: description || undefined,
       username,
       password,
       owner_user_id: idFields.user_id,
@@ -272,13 +281,23 @@ export function createCodeGraphRoutes(deps: CodeGraphRouteDeps): Hono {
     const cgId = body.code_graph_id;
     if (!isValidIdSegment(cgId)) return c.json(wrapError(400, "code_graph_id is required"), 400);
 
-    const patch: { repo_name?: string; summary?: string | null } = {};
+    const patch: { repo_name?: string; summary?: string | null; description?: string | null } = {};
     if (typeof body.repo_name === "string" && body.repo_name) patch.repo_name = body.repo_name;
     if (body.summary !== undefined) {
       patch.summary = typeof body.summary === "string" ? body.summary : null;
     }
-    if (!patch.repo_name && patch.summary === undefined) {
-      return c.json(wrapError(400, "at least one of repo_name/summary must be provided"), 400);
+    if (body.description !== undefined) {
+      if (body.description !== null && typeof body.description !== "string") {
+        return c.json(wrapError(400, "description must be a string"), 400);
+      }
+      const desc = typeof body.description === "string" ? body.description.trim() : "";
+      if (desc.length > 500) {
+        return c.json(wrapError(400, "description exceeds max length 500"), 400);
+      }
+      patch.description = desc || null;
+    }
+    if (!patch.repo_name && patch.summary === undefined && patch.description === undefined) {
+      return c.json(wrapError(400, "at least one of repo_name/summary/description must be provided"), 400);
     }
 
     const updated = cgService.updateMeta(serviceId, cgId, patch);

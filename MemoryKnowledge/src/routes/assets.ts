@@ -4,7 +4,7 @@
  * POST /assets/list
  *   header: x-tdai-service-id
  *   body: { kind?: "wiki" | "code_graph" | "all", limit?: number }
- *   response: { items: Array<{ id, name, type, status }> }
+ *   response: { items: Array<{ id, name, type, status, description? }> }
  */
 
 import { Hono } from "hono";
@@ -32,7 +32,7 @@ export function createAssetsRoutes({ wikiService, cgService }: AssetsRoutesArgs)
     // team_id 从 body 获取；未传入时回落到 serviceId（兼容旧行为）
     const teamId = typeof body.team_id === "string" && body.team_id ? body.team_id : serviceId;
 
-    const items: Array<{ id: string; name: string; type: string; status: string }> = [];
+    const items: Array<{ id: string; name: string; type: string; status: string; description?: string | null }> = [];
 
     // 列出 wiki
     if (kind === "all" || kind === "wiki") {
@@ -61,6 +61,7 @@ export function createAssetsRoutes({ wikiService, cgService }: AssetsRoutesArgs)
             name: cg.repo_name || cg.repo_url || cg.code_graph_id,
             type: "code_graph",
             status: cg.status,
+            description: cg.description ?? cg.summary ?? null,
           });
         }
       } catch {

@@ -442,6 +442,9 @@ export const enUS = {
     'After registration, it will automatically clone and build a code index.',
   'code.register.gitUrlPlaceholder': 'https://gitlab.example.com/namespace/repo.git',
   'code.register.branch': 'Branch',
+  'code.register.description': 'Repository Description',
+  'code.register.descriptionExtra': 'Helps the agent identify which project this repository belongs to when querying code graphs (max 500 chars)',
+  'code.register.descriptionPlaceholder': 'e.g. MES backend service (Spring Boot) with production order APIs',
   'code.register.sshWarning':
     'SSH format repository URLs are not supported in this version. Please use HTTPS format (e.g. https://gitlab.example.com/namespace/repo.git).',
   'code.register.urlError':
@@ -450,12 +453,6 @@ export const enUS = {
     'Please enter a valid HTTPS Git repository URL ending with .git (e.g. https://gitlab.example.com/namespace/repo.git). No spaces allowed.',
   'code.register.submitting': 'Registering…',
   'code.register.submit': 'Register',
-  'code.register.username': 'Username (Private Repo)',
-  'code.register.usernameExtra': 'Required for private repo authentication',
-  'code.register.usernamePlaceholder': 'Enter Git username',
-  'code.register.password': 'Password/Token (Private Repo)',
-  'code.register.passwordExtra': 'Required for private repo auth,建议使用 Access Token',
-  'code.register.passwordPlaceholder': 'Enter password or Access Token',
   'code.confirm.delete': 'Are you sure you want to delete repo "{{name}} ({{branch}}"?',
   'code.confirm.unbind': 'Unbind this code graph?',
   'code.confirm.unbind.desc': 'This will remove the code graph binding from the current agent.',
@@ -1088,7 +1085,7 @@ export const enUS = {
     'Expose Knowledge Service knowledge query tools to LLM agents via MCP (Model Context Protocol). Two ways: ' +
     '1) HTTP remote access (recommended — no download, no local node, just a URL in your client); ' +
     '2) curl the single-file server and run it with node (fallback for clients without HTTP MCP support). ' +
-    'TDAI_SERVICE_ID is the instance ID; TDAI_TEAM_ID is the current team; knowledge assets are shared across the team and no key is needed.',
+    'The instance ID (x-tdai-service-id / TDAI_SERVICE_ID) is optional and defaults to default when omitted (specify it explicitly for multi-instance deployments); TDAI_TEAM_ID is the current team; knowledge assets are shared across the team and no key is needed.',
   'apiKey.mcp.httpLabel': 'Option 1 (recommended): HTTP remote access (no download)',
   'apiKey.mcp.httpHint':
     'The client connects to the MCP service by URL — no file download or dependency install needed. ' +

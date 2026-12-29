@@ -99,13 +99,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.KNOWLEDGE_API_TOKEN;
 
   // 上下文环境变量（由客户端 agent 配置 MCP 时注入）
-  // TDAI_SERVICE_ID: 实例 ID（如 default），对应 x-tdai-service-id header
+  // TDAI_SERVICE_ID: 实例 ID，对应 x-tdai-service-id header；可选，缺省 default
   // TDAI_TEAM_ID: 团队 ID，传请求 body 的 team_id 字段
   // 知识查询接口不校验 user-key，无需配置 TDAI_USER_KEY
-  const teamHeaders: Record<string, string> = {};
-  if (process.env.TDAI_SERVICE_ID) teamHeaders["x-tdai-service-id"] = process.env.TDAI_SERVICE_ID;
+  const serviceId = process.env.TDAI_SERVICE_ID?.trim() || "default";
+  const teamHeaders: Record<string, string> = { "x-tdai-service-id": serviceId };
 
-  log.info(`MCP server starting, API URL: ${baseUrl}, serviceId: ${process.env.TDAI_SERVICE_ID || "(none)"}, teamId: ${process.env.TDAI_TEAM_ID || "(none)"}`);
+  log.info(`MCP server starting, API URL: ${baseUrl}, serviceId: ${serviceId}, teamId: ${process.env.TDAI_TEAM_ID || "(none)"}`);
 
   const server = createMcpServer({ baseUrl, token, headers: teamHeaders });
   const transport = new StdioServerTransport();

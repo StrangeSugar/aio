@@ -58,9 +58,13 @@ export function registerKnowledgeCodeGraphRoutes(api: Hono, deps: PanelDeps): vo
     const repoName = str(body, 'repo_name') ?? undefined;
     const username = str(body, 'username') ?? undefined;
     const password = str(body, 'password') ?? undefined;
+    const description = str(body, 'description') ?? undefined;
+    if (description && description.length > 500) {
+      return respondControlError(c, 400, 'DESCRIPTION_TOO_LONG');
+    }
     const kc = deps.knowledgeClientFactory(ctx.instanceId);
     try {
-      const detail = await kc.codeGraphCreate(teamId, repoUrl, branch, gate.userId, repoName, username, password);
+      const detail = await kc.codeGraphCreate(teamId, repoUrl, branch, gate.userId, repoName, username, password, description);
       // 注意：不再通过 MemoryProxy 登记 meta_asset，KS 侧直接管理
       return respondEnvelope(c, okEnvelope(c, detail));
     } catch (err) {

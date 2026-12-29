@@ -6,9 +6,10 @@
  * `Mcp-Session-Id` header. Many agents can connect to one URL concurrently.
  *
  * Auth & tenancy: clients send x-tdai-* headers (x-tdai-service-id, x-tdai-team-id).
- * Captured per session and injected into the upstream Knowledge Service calls
- * via callApi(). The knowledge query API does not validate x-tdai-user-key, so
- * clients no longer need to send one.
+ * x-tdai-service-id is optional and defaults to "default" (overridable via the
+ * process-level TDAI_SERVICE_ID env). Captured per session and injected into the
+ * upstream Knowledge Service calls via callApi(). The knowledge query API does not
+ * validate x-tdai-user-key, so clients no longer need to send one.
  *
  * Usage:
  *   MCP_HTTP_PORT=8426 KNOWLEDGE_API_URL=http://localhost:8421 node dist/mcp/http-server.mjs
@@ -37,6 +38,9 @@ import { callApi, type HttpClientOptions } from "./http-client.js";
 import { createLogger } from "../logger.js";
 
 const log = createLogger("mcp-http-server");
+
+/** Fallback tenant id when the client omits x-tdai-service-id. */
+const DEFAULT_SERVICE_ID = "default";
 
 /** x-tdai-* headers forwarded to the Knowledge Service. */
 const TD_HEADERS = [
@@ -85,7 +89,10 @@ export async function startMcpHttpServer(opts: McpHttpServerOptions): Promise<vo
       body.team_id = teamId;
     }
     try {
-      const data = await callApi({ ...http, headers: { ...http.headers, ...tdHeaders } }, tool.endpoint, body);
+      // 合并优先级：客户端请求头 > 进程级 TDAI_SERVICE_ID > 默认 default
+      const headers: Record<string, string> = { ...http.headers, ...tdHeaders };
+      if (!headers["x-tdai-service-id"]) headers["x-tdai-service-id"] = DEFAULT_SERVICE_ID;
+      const data = await callApi({ ...http, headers }, tool.endpoint, body);
       if (data && typeof data === "object" && "text" in data && "isError" in data) {
         const result = data as { text: string; isError: boolean };
         return { content: [{ type: "text", text: result.text || "(empty result)" }], isError: result.isError };
@@ -202,7 +209,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.KNOWLEDGE_API_TOKEN;
 
   const teamHeaders: Record<string, string> = {};
-  if (process.env.TDAI_SERVICE_ID) teamHeaders["x-tdai-service-id"] = process.env.TDAI_SERVICE_ID;
+  const serviceId = process.env.TDAI_SERVICE_ID?.trim();
+  if (serviceId) teamHeaders["x-tdai-service-id"] = serviceId;
 
   log.info(`MCP HTTP server starting, port=${port}, API URL: ${baseUrl}`);
 

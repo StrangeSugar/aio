@@ -101,6 +101,8 @@ export interface CodeGraphDetail {
   branch: string;
   commit_hash: string | null;
   service_url: string | null;
+  /** 用户填写的仓库说明（供 MCP list_assets 展示给 Agent 选择仓库）。 */
+  description?: string | null;
   summary: string | null;
   status: 'pending' | 'processing' | 'ready' | 'failed' | 'missing';
   sync_error: string | null;
@@ -231,6 +233,7 @@ function assetItemToCode(item: KnowledgeAssetItem): CodeGraphDetail {
     branch: item.branch ?? 'main',
     commit_hash: item.commit_hash ?? null,
     service_url: null,
+    description: item.description ?? null,
     summary: item.summary ?? null,
     status: (item.status as CodeGraphDetail['status']) || 'pending',
     sync_error: item.sync_error ?? null,
@@ -411,9 +414,9 @@ export const knowledgeApi = {
   // ---- Code-Graph ----
 
   code: {
-    /** 创建（注册仓库）。username/password 用于私有仓库鉴权。 */
-    create: (teamId: string, repoUrl: string, branch?: string, repoName?: string, username?: string, password?: string): Promise<CodeGraphDetail> =>
-      panelPost('/code-graph/create', { team_id: teamId, repo_url: repoUrl, branch: branch ?? 'main', repo_name: repoName, ...(username && { username }), ...(password && { password }) }),
+    /** 创建（注册仓库）。私有仓库鉴权使用镜像环境变量 GIT_USERNAME/GIT_PASSWORD，description 为仓库说明。 */
+    create: (teamId: string, repoUrl: string, branch?: string, repoName?: string, description?: string): Promise<CodeGraphDetail> =>
+      panelPost('/code-graph/create', { team_id: teamId, repo_url: repoUrl, branch: branch ?? 'main', repo_name: repoName, ...(description && { description }) }),
 
     /** @deprecated 使用 teamAssets */
     list: async (teamId: string): Promise<CodeGraphDetail[]> => {

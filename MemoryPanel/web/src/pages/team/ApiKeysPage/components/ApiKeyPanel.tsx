@@ -324,6 +324,11 @@ export default function ApiKeyPanel() {
               const iid = auth?.instance_id ?? '[instance-id]';
               // TDAI_TEAM_ID 用当前团队（知识资产实际挂载的 team），不是 instance_id
               const teamId = activeTeamId ?? '<your-team-id>';
+              // 实例 ID 可选：default 实例由服务端兜底，非 default 实例仍需显式指定
+              const serviceHeaders: Record<string, string> =
+                iid !== 'default' ? { 'x-tdai-service-id': iid } : {};
+              const serviceIdEnv: Record<string, string> =
+                iid !== 'default' ? { TDAI_SERVICE_ID: iid } : {};
               // 方式一：HTTP 远程接入（无需下载、无需本地 node）— nginx /mcp-http/ 转发到容器内 MCP HTTP 服务
               const httpConfig = JSON.stringify(
                 {
@@ -332,7 +337,7 @@ export default function ApiKeyPanel() {
                       type: 'http',
                       url: `${base}/mcp-http/`,
                       headers: {
-                        'x-tdai-service-id': iid,
+                        ...serviceHeaders,
                         'x-tdai-team-id': teamId,
                       },
                     },
@@ -354,7 +359,7 @@ export default function ApiKeyPanel() {
                       args: ['<download-dir>/server.mjs'],
                       env: {
                         KNOWLEDGE_API_URL: base,
-                        TDAI_SERVICE_ID: iid,
+                        ...serviceIdEnv,
                         TDAI_TEAM_ID: teamId,
                       },
                     },
@@ -365,7 +370,7 @@ export default function ApiKeyPanel() {
               );
               const envLines = [
                 `KNOWLEDGE_API_URL=${base}`,
-                `TDAI_SERVICE_ID=${iid}`,
+                ...(iid !== 'default' ? [`TDAI_SERVICE_ID=${iid}`] : []),
                 `TDAI_TEAM_ID=${teamId}`,
               ];
               return (

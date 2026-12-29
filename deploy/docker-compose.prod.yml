@@ -70,6 +70,9 @@ services:
       - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
       - LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-32768}
       - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-1200000}
+      # 私有 Git 仓库鉴权（全局默认，未配置时回退仓库行内旧凭据）
+      - GIT_USERNAME=${GIT_USERNAME:-}
+      - GIT_PASSWORD=${GIT_PASSWORD:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8424/health"]

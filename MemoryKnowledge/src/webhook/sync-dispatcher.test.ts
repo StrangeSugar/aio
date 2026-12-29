@@ -28,6 +28,7 @@ function makeRow(status: CodeGraphRow["status"]): CodeGraphRow {
     sync_error: null,
     stats_json: null,
     service_url: null,
+    description: null,
     summary: null,
     version: 0,
     last_sync_at: null,

@@ -156,6 +156,8 @@ export function migrate(_db: Db, raw: Database.Database): void {
   // so we check PRAGMA table_info first.
   addColumnIfMissing(raw, "knowledge_code_graph", "service_url", "TEXT");
   addColumnIfMissing(raw, "knowledge_code_graph", "summary", "TEXT");
+  // 用户填写的仓库说明（供 MCP list_assets 展示）。
+  addColumnIfMissing(raw, "knowledge_code_graph", "description", "TEXT");
   addColumnIfMissing(raw, "knowledge_code_graph", "username", "TEXT");
   addColumnIfMissing(raw, "knowledge_code_graph", "password", "TEXT");
   // GitLab webhook 的每仓库 Secret Token；为空表示未开启 webhook 同步。

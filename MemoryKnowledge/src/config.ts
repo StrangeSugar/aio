@@ -51,6 +51,29 @@ export interface ClickHouseTelemetryConfig {
   requestTimeoutMs: number;
 }
 
+/** 私有仓库 Git 凭据（镜像环境变量配置，作为所有仓库的默认鉴权）。 */
+export interface GitAuth {
+  username?: string;
+  password?: string;
+}
+
+/**
+ * 解析实际使用的 Git 凭据：
+ * 环境变量配置了非空 username 时优先使用环境变量，否则回退行内旧凭据。
+ */
+export function resolveGitAuth(
+  legacy?: { username?: string | null; password?: string | null },
+  configured?: GitAuth,
+): GitAuth {
+  if (configured?.username) {
+    return { username: configured.username, password: configured.password ?? "" };
+  }
+  return {
+    username: legacy?.username || undefined,
+    password: legacy?.password || undefined,
+  };
+}
+
 export interface ServiceConfig {
   /** HTTP server port. */
   port: number;
@@ -60,6 +83,8 @@ export interface ServiceConfig {
   dbPath: string;
   /** LLM configuration for wiki ingest. */
   llm: LlmConfig;
+  /** 私有仓库 Git 鉴权（GIT_USERNAME / GIT_PASSWORD），未配置时回退仓库行内旧凭据。 */
+  gitAuth: GitAuth;
   /** Log level. */
   logLevel: string;
   /** API route prefix (default: /v3). */
@@ -155,6 +180,10 @@ export function loadConfig(): ServiceConfig {
     publicBaseUrl: env("KNOWLEDGE_PUBLIC_BASE_URL", ""),
     tmcCallbackUrl: env("TMC_CALLBACK_URL", ""),
     clickhouse,
+    gitAuth: {
+      username: env("GIT_USERNAME", ""),
+      password: env("GIT_PASSWORD", ""),
+    },
     llm: {
       mode: env("LLM_MODE", "proxy") === "custom" ? "custom" : "proxy",
       protocol: env("LLM_PROTOCOL", "openai") === "anthropic" ? "anthropic" : "openai",

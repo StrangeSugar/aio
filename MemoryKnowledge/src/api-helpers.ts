@@ -143,6 +143,8 @@ export interface CodeGraphDetail {
   branch: string;
   commit_hash: string | null;
   service_url: string | null;
+  /** 用户填写的仓库说明（供 MCP list_assets 展示）。 */
+  description: string | null;
   summary: string | null;
   status: string;
   sync_error: string | null;
@@ -183,6 +185,7 @@ export function toCodeGraphDetail(row: CodeGraphRow): CodeGraphDetail {
     branch: row.branch,
     commit_hash: row.commit_hash,
     service_url: row.service_url ?? null,
+    description: row.description ?? null,
     summary: row.summary ?? null,
     status: row.status,
     sync_error: row.sync_error,

@@ -103,6 +103,7 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
             visibility: input.visibility ?? "team",
             status: "pending",
             serviceUrl: input.service_url ?? null,
+            description: input.description ?? null,
             version: CODE_DATA_VERSION,
             createdAt: ts,
             updatedAt: ts,
@@ -301,11 +302,12 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
     return result.changes > 0;
   }
 
-  /** Update code-graph metadata (repo_name, summary). memory mismatch → null. */
+  /** Update code-graph metadata (repo_name, summary, description). memory mismatch → null. */
   updateCodeGraphMeta(serviceId: string, codeGraphId: string, patch: CodeGraphMetaPatch): CodeGraphRow | null {
     const set: Record<string, unknown> = { updatedAt: nowIso() };
     if (patch.repo_name !== undefined) set.repoName = patch.repo_name;
     if (patch.summary !== undefined) set.summary = patch.summary;
+    if (patch.description !== undefined) set.description = patch.description;
     this.db
       .update(knowledgeCodeGraph)
       .set(set)
@@ -675,6 +677,7 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
       sync_error: r.syncError,
       stats_json: r.statsJson,
       service_url: r.serviceUrl ?? null,
+      description: r.description ?? null,
       summary: r.summary ?? null,
       version: r.version,
       last_sync_at: r.lastSyncAt,

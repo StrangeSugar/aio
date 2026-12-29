@@ -296,6 +296,8 @@ LLM_BASE_URL=${LLM_BASE_URL:-} \
 LLM_MODEL=${LLM_MODEL:-gpt-4o-mini} \
 LLM_MAX_TOKENS=${LLM_MAX_TOKENS:-32768} \
 LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-1200000} \
+GIT_USERNAME=${GIT_USERNAME:-} \
+GIT_PASSWORD=${GIT_PASSWORD:-} \
   node dist/server.mjs \
   >> /app/logs/knowledge.log 2>&1 &
 echo $! > /tmp/pid-knowledge
@@ -391,6 +393,8 @@ ENV NODE_ENV=production \
     LLM_MODEL=gpt-4o-mini \
     LLM_MAX_TOKENS=32768 \
     LLM_TIMEOUT_MS=1200000 \
+    GIT_USERNAME="" \
+    GIT_PASSWORD="" \
     GIT_SSL_NO_VERIFY=1
 
 # ── 端口 ──

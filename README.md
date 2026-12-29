@@ -44,6 +44,15 @@ EOF
 
 `LLM_*` 供 Knowledge Service 生成 Wiki 使用（Wiki ingest、页面总结）；`LLM_PROTOCOL` 可选 `openai` / `anthropic`。
 
+私有 Git 仓库鉴权在 `.env.aio` 中统一配置（可选）：
+
+```bash
+GIT_USERNAME=your-git-username
+GIT_PASSWORD=your-git-token   # 可填 Access Token
+```
+
+配置 `GIT_USERNAME` 后，代码图谱 clone / 同步优先使用该账号；未配置时回退到已有仓库保存的旧凭据。配置后需重启容器生效。
+
 ### 3. 准备面板实例注册表
 
 面板不保存状态，实例信息由 `/opt/panel/config/metadata-instances.json` 提供（**未打进镜像，需要挂载**）：
@@ -122,7 +131,6 @@ docker run -d --name tdai-aio \
       "type": "http",
       "url": "http://<host>/mcp-http",
       "headers": {
-        "x-tdai-service-id": "default",
         "x-tdai-team-id": "<team-id>"
       }
     }
@@ -143,7 +151,7 @@ node server.mjs      # 同样的值通过客户端配置的环境变量注入
 - `code_search` / `code_explore` / `code_callers` / `code_callees` / `code_impact` / `code_node` / `code_status` / `code_files`
 - `wiki_search` / `wiki_read` / `wiki_list` / `wiki_graph`
 
-> `x-tdai-service-id` 填实例 ID（AIO 下为 `default`），缺失会直接报 `x-tdai-service-id header is required`；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表。知识资产按团队共享，不再有 Agent 维度，也不需要 `x-tdai-user-key`——Knowledge Service 的查询接口不校验它（该 header 只被 MemoryCore 的 `/v3/meta/*` 使用）。
+> `x-tdai-service-id` 可选，不填时默认使用 `default`（AIO 单实例即此实例；多实例部署需填对应实例 ID）；`x-tdai-team-id` **必须**填当前团队 ID，`list_assets` 会按团队过滤，填错会返回空列表。知识资产按团队共享，不再有 Agent 维度，也不需要 `x-tdai-user-key`——Knowledge Service 的查询接口不校验它（该 header 只被 MemoryCore 的 `/v3/meta/*` 使用）。
 
 ## 从源码开发
 

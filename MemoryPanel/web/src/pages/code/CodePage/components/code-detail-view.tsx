@@ -135,6 +135,8 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
               <Text className="_codedetail-mono">{selected.code_graph_id}</Text>
               <Text theme="label">{t('code.register.gitUrl')}</Text>
               <Text className="_codedetail-mono">{selected.repo_url || '—'}</Text>
+              <Text theme="label">{t('code.register.description')}</Text>
+              <Text>{selected.description || '—'}</Text>
               <Text theme="label">{t('code.detail.lastCommit')}</Text>
               {selected.last_commit ? (
                 <div className="_codedetail-commit-cell">

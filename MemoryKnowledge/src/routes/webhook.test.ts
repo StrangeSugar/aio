@@ -32,6 +32,7 @@ function makeRow(overrides: Partial<CodeGraphRow> = {}): CodeGraphRow {
     sync_error: null,
     stats_json: null,
     service_url: null,
+    description: null,
     summary: null,
     version: 1,
     last_sync_at: null,

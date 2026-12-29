@@ -154,13 +154,14 @@ export class HttpKnowledgeClient implements KnowledgeClientPort {
 
   // ═══════════════ Code-Graph ═══════════════
 
-  async codeGraphCreate(teamId: string, repoUrl: string, branch?: string, userId?: string, repoName?: string, username?: string, password?: string): Promise<CodeGraphDetail> {
+  async codeGraphCreate(teamId: string, repoUrl: string, branch?: string, userId?: string, repoName?: string, username?: string, password?: string, description?: string): Promise<CodeGraphDetail> {
     return this.post('/v3/code-graph/create', {
       team_id: teamId,
       user_id: userId,
       repo_url: repoUrl,
       branch: branch ?? 'main',
       repo_name: repoName,
+      ...(description && { description }),
       ...(username && { username }),
       ...(password && { password }),
     });
@@ -182,7 +183,7 @@ export class HttpKnowledgeClient implements KnowledgeClientPort {
     return this.post('/v3/code-graph/delete', { code_graph_ids: codeGraphIds });
   }
 
-  async codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null }): Promise<CodeGraphDetail> {
+  async codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null; description?: string | null }): Promise<CodeGraphDetail> {
     return this.post('/v3/code-graph/update-meta', { code_graph_id: codeGraphId, ...patch });
   }
 

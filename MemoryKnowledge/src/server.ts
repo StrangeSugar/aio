@@ -48,6 +48,7 @@ export function createApp() {
     dataDir: config.dataDir,
     db,
     llmConfig: config.llm,
+    gitAuth: config.gitAuth,
     tmcCallbackUrl: config.tmcCallbackUrl,
   });
 

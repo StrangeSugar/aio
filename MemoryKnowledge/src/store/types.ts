@@ -68,6 +68,8 @@ export interface CodeGraphRow {
   sync_error: string | null;
   stats_json: string | null;
   service_url: string | null;
+  /** 用户填写的仓库说明（供 MCP list_assets 展示给 Agent 选择仓库）。 */
+  description: string | null;
   summary: string | null;
   version: number;
   last_sync_at: string | null;
@@ -82,6 +84,8 @@ export interface CreateCodeGraphInput {
   repo_url: string;
   branch: string;
   repo_name?: string;
+  /** 用户填写的仓库说明（可选） */
+  description?: string;
   /** 私有仓库鉴权用户名（可选） */
   username?: string;
   /** 私有仓库鉴权密码（可选） */
@@ -112,6 +116,7 @@ export interface CodeGraphStatusPatch {
 export interface CodeGraphMetaPatch {
   repo_name?: string;
   summary?: string | null;
+  description?: string | null;
 }
 
 // ───────────────────────── Wiki ─────────────────────────

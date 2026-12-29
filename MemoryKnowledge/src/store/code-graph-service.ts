@@ -119,6 +119,8 @@ export interface CreateCodeGraphParams {
   repo_url: string;
   branch: string;
   repo_name?: string;
+  /** 用户填写的仓库说明（供 MCP list_assets 展示给 Agent 选择仓库）。 */
+  description?: string;
   /** 私有仓库鉴权用户名（可选） */
   username?: string;
   /** 私有仓库鉴权密码（可选） */
@@ -178,8 +180,12 @@ export class CodeGraphService {
     return this.store.getCodeGraphById(serviceId, codeGraphId);
   }
 
-  /** Update code-graph metadata (repo_name, summary). Returns updated row or null. */
-  updateMeta(serviceId: string, codeGraphId: string, patch: { repo_name?: string; summary?: string | null }): CodeGraphRow | null {
+  /** Update code-graph metadata (repo_name, summary, description). Returns updated row or null. */
+  updateMeta(
+    serviceId: string,
+    codeGraphId: string,
+    patch: { repo_name?: string; summary?: string | null; description?: string | null },
+  ): CodeGraphRow | null {
     return this.store.updateCodeGraphMeta(serviceId, codeGraphId, patch);
   }
 

@@ -425,6 +425,9 @@ export const zhCN = {
   'code.register.gitUrlExtra': '注册后将自动 clone 并建立代码索引。',
   'code.register.gitUrlPlaceholder': 'https://gitlab.example.com/namespace/repo.git',
   'code.register.branch': '分支',
+  'code.register.description': '仓库说明',
+  'code.register.descriptionExtra': '用于帮助 Agent 在查询代码图谱时识别该仓库所属项目（最多 500 字）',
+  'code.register.descriptionPlaceholder': '如：正西 MES 后端服务（Spring Boot），包含生产工单与排产接口',
   'code.register.sshWarning':
     '当前版本不支持 SSH 格式的仓库地址，请改用 HTTPS 格式（如 https://gitlab.example.com/namespace/repo.git）。',
   'code.register.urlError':
@@ -433,12 +436,6 @@ export const zhCN = {
     '请输入合法的 HTTPS Git 仓库地址，且必须以 .git 结尾（如 https://gitlab.example.com/namespace/repo.git），不能含空格。',
   'code.register.submitting': '注册中…',
   'code.register.submit': '注册',
-  'code.register.username': '用户名（私有仓库）',
-  'code.register.usernameExtra': '私有仓库需要鉴权时填写',
-  'code.register.usernamePlaceholder': '请输入 Git 用户名',
-  'code.register.password': '密码/Token（私有仓库）',
-  'code.register.passwordExtra': '私有仓库需要鉴权时填写，建议使用 Access Token',
-  'code.register.passwordPlaceholder': '请输入密码或 Access Token',
   'code.confirm.delete': '确定要删除仓库「{{name}} ({{branch}})」吗？',
   'code.confirm.unbind': '确认解绑该代码图谱？',
   'code.confirm.unbind.desc': '将从当前 agent 移除该代码图谱绑定。',
@@ -1052,7 +1049,7 @@ export const zhCN = {
     '通过 MCP (Model Context Protocol) 将 Knowledge Service 的知识查询工具暴露给 LLM agent。两种接入方式：' +
     '① HTTP 远程接入（推荐，无需下载、无需本地 node，直接在客户端配置 URL）；' +
     '② curl 下载单文件 + node 本地运行（备选，兼容不支持 HTTP MCP 的客户端）。' +
-    'TDAI_SERVICE_ID 为实例 ID，TDAI_TEAM_ID 为当前团队；知识资产按团队共享，无需配置密钥。',
+    '实例 ID（x-tdai-service-id / TDAI_SERVICE_ID）为可选，未指定时默认使用 default（多实例部署需显式指定）；TDAI_TEAM_ID 为当前团队；知识资产按团队共享，无需配置密钥。',
   'apiKey.mcp.httpLabel': '方式一（推荐）：HTTP 远程接入（无需下载）',
   'apiKey.mcp.httpHint':
     '客户端通过 URL 直连 MCP 服务，无需下载文件或安装依赖。注意：各客户端 HTTP MCP 配置写法略有差异（Claude Code / Cursor 用 type:http + headers；OpenCode 用 type:remote），请按需调整。',

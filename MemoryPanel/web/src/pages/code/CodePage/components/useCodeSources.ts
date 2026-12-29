@@ -34,8 +34,7 @@ export function useCodeSources() {
   const [showRegister, setShowRegister] = useState(false);
   const [formRepo, setFormRepo] = useState('');
   const [formBranch, setFormBranch] = useState('main');
-  const [formUsername, setFormUsername] = useState('');
-  const [formPassword, setFormPassword] = useState('');
+  const [formDescription, setFormDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // 切换分支弹窗：branchTargetId 为空表示关闭
@@ -87,6 +86,7 @@ export function useCodeSources() {
         source.repo_name,
         source.repo_url,
         source.branch,
+        source.description ?? '',
         source.code_graph_id,
         source.owner_user_id ?? '',
         source.commit_hash ?? '',
@@ -221,14 +221,12 @@ export function useCodeSources() {
         repo,
         formBranch.trim(),
         repo,
-        formUsername.trim() || undefined,
-        formPassword.trim() || undefined,
+        formDescription.trim() || undefined,
       );
       setShowRegister(false);
       setFormRepo('');
       setFormBranch('main');
-      setFormUsername('');
-      setFormPassword('');
+      setFormDescription('');
       setInFlight((prev) => [
         ...prev.filter((x) => x.code_graph_id !== detail.code_graph_id),
         detail,
@@ -448,10 +446,8 @@ export function useCodeSources() {
     setFormRepo,
     formBranch,
     setFormBranch,
-    formUsername,
-    setFormUsername,
-    formPassword,
-    setFormPassword,
+    formDescription,
+    setFormDescription,
     submitting,
     setSubmitting,
     // branch switch

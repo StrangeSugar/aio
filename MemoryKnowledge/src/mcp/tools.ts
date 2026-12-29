@@ -29,7 +29,10 @@ export const MCP_TOOLS: McpToolDef[] = [
     name: "list_assets",
     description:
       "List all available knowledge assets (wikis and code graphs) for the current team. " +
-      "Returns IDs, names, and types. " +
+      "Returns IDs, names, types, status and description (code graphs carry the repo description " +
+      "filled at registration, plus auto summary as fallback). " +
+      "Use each asset's description / name to decide which project or repository it belongs to, " +
+      "then pick the right code_graph_id / wiki_id. " +
       "IMPORTANT: Call this FIRST to discover available wiki_id / code_graph_id values, " +
       "then use those IDs in subsequent tool calls (wiki_search, code_search, etc.).",
     inputSchema: {

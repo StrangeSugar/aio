@@ -25,7 +25,7 @@ Agent 知识台 monorepo，为 LLM Agent 提供 CodeGraph / Wiki 知识服务。
 | 变量 | 作用 |
 |---|---|
 | `KNOWLEDGE_API_URL` | KS HTTP 地址（如 `http://<host>:8424` 或经 nginx 的 80 端口） |
-| `TDAI_SERVICE_ID` | → `x-tdai-service-id`（实例隔离，AIO 下为 `default`） |
+| `TDAI_SERVICE_ID` | → `x-tdai-service-id`（实例隔离；可选，缺省 `default`，AIO 下即 `default`） |
 | `TDAI_TEAM_ID` | → `list_assets` 的 body.team_id（**填当前团队 team-xxx**，不是 instance id） |
 
 知识查询链路不校验 user-key，无需配置 `TDAI_USER_KEY`。
@@ -59,7 +59,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
 
 **方式一：远程 HTTP MCP（streamable HTTP，推荐，无需下载）**
 
-容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），上下文头（`x-tdai-service-id` / `x-tdai-team-id`）按会话捕获并透传到 KS `/v3`；查询接口不校验 user-key，客户端无需配置密钥。
+容器内 `MCP HTTP Server`（`/opt/knowledge/dist/mcp/http-server.mjs`，端口 8426，仅容器内监听）由 nginx 转发到 `http://<host>/mcp-http`。客户端配置 URL 直连即可，无需下载、无需本地 node。多会话架构（每个会话独立 Server+transport，按 `Mcp-Session-Id` 路由），上下文头（`x-tdai-service-id` / `x-tdai-team-id`）按会话捕获并透传到 KS `/v3`（`x-tdai-service-id` 可选，缺省 `default`）；查询接口不校验 user-key，客户端无需配置密钥。
 
 ```json
 {
@@ -67,7 +67,7 @@ location /mcp/ { alias /usr/share/nginx/html/mcp/; add_header Content-Type appli
     "tdai-knowledge": {
       "type": "http",
       "url": "http://<host>/mcp-http",
-      "headers": { "x-tdai-service-id": "<instance-id>", "x-tdai-team-id": "<team-id>" }
+      "headers": { "x-tdai-team-id": "<team-id>" }
     }
   }
 }
@@ -95,7 +95,7 @@ Panel UI「API Key → MCP 接入」卡片原引导用户 `npx -y @tdai/memory-h
 
 ### 关键修正说明
 
-- `TDAI_SERVICE_ID` 用 instance_id（AIO 下为 `default`）——正确（与 Panel→KS 的 `x-tdai-service-id` 一致）
+- `TDAI_SERVICE_ID` 用 instance_id（AIO 下为 `default`）——正确（与 Panel→KS 的 `x-tdai-service-id` 一致）；现已改为可选，缺省 `default`
 - `TDAI_TEAM_ID` **必须**用当前团队（真实 team 为 `team-ckjgfho9gh`/`team-ckos4851m1`/`team-do86av7rid` 等），否则 `list_assets` 按错误 team 过滤返回空
 - 查询类 MCP 工具（wiki_search 等）按 wiki_id 内部解析 team，不需要 body 传 team_id；只有 `list_assets` 需要
 - **多会话**：SDK 的 `Server`/transport 是单客户端设计，必须每个会话一个 Server+transport 实例，按 `Mcp-Session-Id` 头分发（首次实现单 transport 导致第二客户端报 "Server already initialized"，已修正）

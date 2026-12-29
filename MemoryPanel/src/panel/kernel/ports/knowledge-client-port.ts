@@ -133,6 +133,8 @@ export interface CodeGraphDetail {
   branch: string;
   commit_hash: string | null;
   service_url: string | null;
+  /** 用户填写的仓库说明（供 MCP list_assets 展示）。 */
+  description?: string | null;
   summary: string | null;
   status: 'pending' | 'processing' | 'ready' | 'failed';
   sync_error: string | null;
@@ -191,12 +193,12 @@ export interface KnowledgeClientPort {
   wikiSearch(wikiId: string, query: string, limit?: number, graph?: { hop?: number; decay?: number; minScore?: number }): Promise<WikiSearchResult>;
 
   // Code-Graph（create/list 带 IdFields；get/sync/delete/查询 仅资产 id 寻址）
-  codeGraphCreate(teamId: string, repoUrl: string, branch?: string, userId?: string, repoName?: string, username?: string, password?: string): Promise<CodeGraphDetail>;
+  codeGraphCreate(teamId: string, repoUrl: string, branch?: string, userId?: string, repoName?: string, username?: string, password?: string, description?: string): Promise<CodeGraphDetail>;
   codeGraphList(teamId: string, opts?: { status?: string; limit?: number; offset?: number }): Promise<CodeGraphListResult>;
   codeGraphGet(codeGraphId: string): Promise<CodeGraphDetail>;
   codeGraphSync(codeGraphId: string): Promise<CodeGraphSyncResult>;
   codeGraphDelete(codeGraphIds: string[]): Promise<BatchDeleteResult>;
-  codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null }): Promise<CodeGraphDetail>;
+  codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null; description?: string | null }): Promise<CodeGraphDetail>;
   /** 切换分支：同一 code_graph_id 改 branch 并重新 clone + 全量建图。 */
   codeGraphUpdateBranch(codeGraphId: string, branch: string, userId?: string): Promise<CodeGraphDetail>;
   /** 设置 / 清除 GitLab webhook Secret Token（null 或空串 = 关闭 webhook 同步）。 */

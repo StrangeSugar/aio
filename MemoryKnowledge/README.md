@@ -86,6 +86,8 @@ KNOWLEDGE_SERVICE_URL=http://127.0.0.1:8421
 `LLM_MODE=proxy`（默认）：Wiki 用 Panel 按 `x-tdai-service-id` 推送的 `llm_binding`，本地不必起 Proxy。  
 `LLM_MODE=custom`：在 `.env` 设 `LLM_API_KEY` / `LLM_BASE_URL`（及可选 `LLM_PROTOCOL=anthropic`）。
 
+私有 Git 仓库鉴权（可选）：设置 `GIT_USERNAME` / `GIT_PASSWORD`（可填 Access Token）后，所有代码图谱 clone / 同步优先使用该环境变量配置；未配置时回退到仓库行内保存的旧凭据。
+
 ## 常用命令
 
 ```bash
