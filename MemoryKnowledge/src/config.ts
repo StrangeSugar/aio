@@ -85,6 +85,8 @@ export interface ServiceConfig {
   llm: LlmConfig;
   /** 私有仓库 Git 鉴权（GIT_USERNAME / GIT_PASSWORD），未配置时回退仓库行内旧凭据。 */
   gitAuth: GitAuth;
+  /** GitLab Webhook 固定 Secret Token（GITLAB_WEBHOOK_TOKEN）；为空时 webhook 全部拒绝。 */
+  webhookToken: string;
   /** Log level. */
   logLevel: string;
   /** API route prefix (default: /v3). */
@@ -184,6 +186,7 @@ export function loadConfig(): ServiceConfig {
       username: env("GIT_USERNAME", ""),
       password: env("GIT_PASSWORD", ""),
     },
+    webhookToken: env("GITLAB_WEBHOOK_TOKEN", "").trim(),
     llm: {
       mode: env("LLM_MODE", "proxy") === "custom" ? "custom" : "proxy",
       protocol: env("LLM_PROTOCOL", "openai") === "anthropic" ? "anthropic" : "openai",

@@ -395,6 +395,7 @@ ENV NODE_ENV=production \
     LLM_TIMEOUT_MS=1200000 \
     GIT_USERNAME="" \
     GIT_PASSWORD="" \
+    GITLAB_WEBHOOK_TOKEN="" \
     GIT_SSL_NO_VERIFY=1
 
 # ── 端口 ──

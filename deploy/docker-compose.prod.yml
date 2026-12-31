@@ -73,6 +73,8 @@ services:
       # 私有 Git 仓库鉴权（全局默认，未配置时回退仓库行内旧凭据）
       - GIT_USERNAME=${GIT_USERNAME:-}
       - GIT_PASSWORD=${GIT_PASSWORD:-}
+      # GitLab Webhook 固定 Secret Token（全局统一，所有仓库共用）
+      - GITLAB_WEBHOOK_TOKEN=${GITLAB_WEBHOOK_TOKEN:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8424/health"]

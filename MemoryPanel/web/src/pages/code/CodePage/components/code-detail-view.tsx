@@ -8,7 +8,7 @@ import { ArrowLeftIcon, CodeIcon, ForkIcon, RefreshIcon } from 'tea-icons-react'
 import { AssetMarkdown } from '@/pages/ResourcePage/components/AssetMarkdown';
 import { formatRepoName, formatShortTime } from './code-constants';
 import { BranchSwitchModal } from './code-branch-modal';
-import { CodeWebhookModal } from './code-webhook-modal';
+import { CodeDescriptionModal } from './code-description-modal';
 import { statusLabel } from './code-ui';
 import type { CodeSourcesStore } from './useCodeSources';
 
@@ -19,7 +19,7 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
     selected,
     handleSync,
     openBranchModal,
-    openWebhookModal,
+    openDescModal,
     searchQuery,
     setSearchQuery,
     searching,
@@ -38,8 +38,8 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
   const selBranch = selected?.branch ?? '';
   // 构建中不可切换分支（服务端同样返回 409 busy）
   const busy = selected?.status === 'pending' || selected?.status === 'processing';
-  // 每个仓库一个专属地址：面板与 KS 同源（nginx 把 /v3/ 代理到知识服务）
-  const webhookUrl = `${window.location.origin}/v3/webhook/gitlab/${selected.code_graph_id}`;
+  // 全局统一地址：所有仓库/团队共用，服务端按 payload 里的仓库地址 + 分支匹配记录
+  const webhookUrl = `${window.location.origin}/v3/webhook/gitlab`;
 
   return (
     <div className="_codedetail-root">
@@ -136,7 +136,12 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
               <Text theme="label">{t('code.register.gitUrl')}</Text>
               <Text className="_codedetail-mono">{selected.repo_url || '—'}</Text>
               <Text theme="label">{t('code.register.description')}</Text>
-              <Text>{selected.description || '—'}</Text>
+              <div className="_codedetail-desc-cell">
+                <Text>{selected.description || '—'}</Text>
+                <Button type="link" onClick={openDescModal}>
+                  {t('common.edit')}
+                </Button>
+              </div>
               <Text theme="label">{t('code.detail.lastCommit')}</Text>
               {selected.last_commit ? (
                 <div className="_codedetail-commit-cell">
@@ -162,10 +167,7 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
               </div>
               <Text theme="label">{t('code.webhook.tokenLabel')}</Text>
               <div className="_codedetail-webhook-cell">
-                <Text>{selected.webhook_secret_set ? t('code.webhook.statusSet') : t('code.webhook.statusUnset')}</Text>
-                <Button type="link" onClick={openWebhookModal}>
-                  {selected.webhook_secret_set ? t('code.webhook.change') : t('code.webhook.set')}
-                </Button>
+                <Text>{t('code.webhook.tokenFixed')}</Text>
               </div>
             </div>
             <Text theme="label" parent="div" className="_codedetail-hint _codedetail-webhook-hint">
@@ -225,7 +227,7 @@ export function CodeDetailView({ store }: { store: CodeSourcesStore }) {
 
       {/* 切换分支（详情页入口） */}
       <BranchSwitchModal store={store} />
-      <CodeWebhookModal store={store} />
+      <CodeDescriptionModal store={store} />
     </div>
   );
 }

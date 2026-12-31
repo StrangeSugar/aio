@@ -13,7 +13,7 @@
  *   - Status state machine + restart recovery.
  */
 
-import { eq, and, isNull, desc, sql, type SQL } from "drizzle-orm";
+import { eq, and, isNull, desc, sql, inArray, type SQL } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import {
   knowledgeCodeGraph,
@@ -169,17 +169,22 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
   }
 
   /**
-   * 仅按主键查询，**不带 service_id 过滤** —— 仅供 GitLab webhook 使用：
-   * webhook 请求只有 URL 上的 code_graph_id（token 在路由层另行校验），没有租户头。
-   * 其它业务路径一律走 getCodeGraphById / getCodeGraph。
+   * 按 repo_url 候选值全局查询未删除的 code_graph（不按 service/team 过滤）。
+   * 仅供 GitLab webhook 使用：webhook 请求没有租户上下文，需要按仓库地址匹配所有团队记录。
    */
-  getCodeGraphByGlobalId(codeGraphId: string): CodeGraphRow | null {
-    const row = this.db
+  listCodeGraphsByRepoUrlCandidates(candidates: string[]): CodeGraphRow[] {
+    if (candidates.length === 0) return [];
+    const rows = this.db
       .select()
       .from(knowledgeCodeGraph)
-      .where(eq(knowledgeCodeGraph.codeGraphId, codeGraphId))
-      .get();
-    return row ? this.mapCgRow(row) : null;
+      .where(
+        and(
+          inArray(knowledgeCodeGraph.repoUrl, candidates),
+          isNull(knowledgeCodeGraph.deletedAt),
+        ),
+      )
+      .all();
+    return rows.map((r) => this.mapCgRow(r));
   }
 
   /** 同 team 同仓库同分支的未删除资产（分支切换冲突检测，对齐 idx_kcg_team_repo_branch）。 */
@@ -219,6 +224,25 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
       .where(and(...conditions))
       .orderBy(desc(knowledgeCodeGraph.updatedAt))
       .limit(opts?.limit ?? 20)
+      .offset(opts?.offset ?? 0)
+      .all();
+    return rows.map((r) => this.mapCgRow(r));
+  }
+
+  listAllCodeGraphs(serviceId: string, opts?: ListOpts): CodeGraphRow[] {
+    const conditions: SQL[] = [
+      eq(knowledgeCodeGraph.serviceId, serviceId),
+      isNull(knowledgeCodeGraph.deletedAt),
+    ];
+    if (opts?.syncStatus) {
+      conditions.push(eq(knowledgeCodeGraph.status, opts.syncStatus));
+    }
+    const rows = this.db
+      .select()
+      .from(knowledgeCodeGraph)
+      .where(and(...conditions))
+      .orderBy(desc(knowledgeCodeGraph.updatedAt))
+      .limit(opts?.limit ?? 500)
       .offset(opts?.offset ?? 0)
       .all();
     return rows.map((r) => this.mapCgRow(r));
@@ -265,26 +289,6 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
         ),
       )
       .run();
-  }
-
-  /**
-   * 写入 / 清除 webhook Secret Token。空串按"清除"处理（= 关闭该仓库的 webhook 同步）。
-   * 返回是否命中未删除的资产（service_id 不匹配返回 false）。
-   */
-  setCodeGraphWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean {
-    const value = secret && secret.length > 0 ? secret : null;
-    const result = this.db
-      .update(knowledgeCodeGraph)
-      .set({ webhookSecret: value, updatedAt: nowIso() })
-      .where(
-        and(
-          eq(knowledgeCodeGraph.codeGraphId, codeGraphId),
-          eq(knowledgeCodeGraph.serviceId, serviceId),
-          isNull(knowledgeCodeGraph.deletedAt),
-        ),
-      )
-      .run();
-    return result.changes > 0;
   }
 
   /** Hard delete; memory/team mismatch returns false. */
@@ -664,7 +668,6 @@ export class SqliteKnowledgeStore implements IKnowledgeStore {
       branch: r.branch,
       username: r.username ?? null,
       password: r.password ?? null,
-      webhook_secret: r.webhookSecret ?? null,
       last_commit_json: r.lastCommitJson ?? null,
       commit_hash: r.commitHash,
       owner_user_id: r.ownerUserId,

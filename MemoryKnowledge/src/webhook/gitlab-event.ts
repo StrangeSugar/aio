@@ -8,7 +8,7 @@
  *     合并提交 SHA 不可靠（last_commit 是源分支的），仅在 payload 带 merge_commit_sha 时用于去重。
  *   - 其它事件（tag push / 评论 / pipeline …）一律 ignore。
  *
- * 注意：push 到未注册的分支也会走到这里，由调用方按 row.branch 判等后忽略。
+ * 注意：push 到未注册的分支也会走到这里，由调用方按仓库记录的 branch 判等后忽略。
  */
 
 import { timingSafeEqual } from "node:crypto";
@@ -98,6 +98,63 @@ function parseMergeRequest(body: Record<string, unknown>): ParsedGitLabEvent {
     branch,
     commit: asCommit(attrs.merge_commit_sha) ?? asCommit(attrs.squash_commit_sha),
   };
+}
+
+/**
+ * 从 GitLab payload 提取仓库地址：优先 `project.git_http_url`，
+ * 回退 `project.http_url` / `project.web_url`（web_url 不带 `.git`，由归一化处理）。
+ */
+export function extractGitLabRepoUrl(payload: unknown): string | null {
+  const body = asRecord(payload);
+  if (!body) return null;
+  const project = asRecord(body.project);
+  if (!project) return null;
+  for (const key of ["git_http_url", "http_url", "web_url"]) {
+    const value = asNonEmptyString(project[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * 仓库地址比较口径：协议/主机小写、去默认端口、去末尾 `/`、去末尾 `.git`。
+ * 解析失败时退化为字符串归一并尽量去 `.git`。
+ */
+export function normalizeRepoUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const u = new URL(trimmed);
+    const path = u.pathname.replace(/\/+$/, "").replace(/\.git$/i, "");
+    return `${u.protocol.toLowerCase()}//${u.host}${path}`;
+  } catch {
+    return trimmed.replace(/\.git$/i, "").toLowerCase();
+  }
+}
+
+/**
+ * 生成用于 SQL 预筛的 repo_url 候选（原串 / 去尾斜杠 / 带或去 `.git`），
+ * 查出后再用 normalizeRepoUrl 复核。
+ */
+export function repoUrlCandidates(raw: string): string[] {
+  const set = new Set<string>();
+  const add = (value: string) => {
+    const base = value.trim().replace(/\/+$/, "");
+    if (!base) return;
+    set.add(base);
+    set.add(base.endsWith(".git") ? base.slice(0, -4) : `${base}.git`);
+  };
+  add(raw);
+  try {
+    const u = new URL(raw.trim());
+    u.hash = "";
+    u.search = "";
+    u.hostname = u.hostname.toLowerCase();
+    add(u.href.replace(/\/+$/, ""));
+  } catch {
+    // not a URL — raw variant only
+  }
+  return [...set];
 }
 
 /**

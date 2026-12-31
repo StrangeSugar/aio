@@ -53,8 +53,6 @@ export interface CodeGraphRow {
   username?: string | null;
   /** 私有仓库鉴权密码（可选） */
   password?: string | null;
-  /** GitLab Webhook Secret Token（可选；为空表示未开启 webhook 同步）。只在 webhook 校验时读取，不回传客户端。 */
-  webhook_secret?: string | null;
   /** 最近一次建图时的 HEAD 提交（JSON），明细见 CodeGraphLastCommit。 */
   last_commit_json?: string | null;
   commit_hash: string | null;
@@ -247,13 +245,11 @@ export interface IKnowledgeStore {
   getCodeGraph(serviceId: string, teamId: string, codeGraphId: string): CodeGraphRow | null;
   getCodeGraphById(serviceId: string, codeGraphId: string): CodeGraphRow | null;
   /**
-   * 仅按全局唯一主键查询，**不带租户过滤** —— 只给 GitLab webhook 使用：
-   * webhook 请求里没有 service_id，只有 URL 上的 code_graph_id（token 另行校验）。
-   * 其它业务路径一律用 getCodeGraphById / getCodeGraph 收敛租户。
+   * 按 repo_url 候选值全局查询未删除的 code_graph（不按 service/team 过滤）。
+   * 仅供 GitLab webhook 使用：webhook 请求没有租户上下文，需要按仓库地址匹配所有团队记录。
+   * 调用方需用 normalizeRepoUrl 复核。
    */
-  getCodeGraphByGlobalId(codeGraphId: string): CodeGraphRow | null;
-  /** 写入/清除 GitLab webhook Secret Token（null 或空串表示关闭 webhook 同步）。 */
-  setCodeGraphWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean;
+  listCodeGraphsByRepoUrlCandidates(candidates: string[]): CodeGraphRow[];
   /** 按 (service_id, team_id, repo_url, branch) 查未删除资产 —— 分支切换的唯一性冲突检测。 */
   findCodeGraphByRepoBranch(
     serviceId: string,
@@ -262,6 +258,8 @@ export interface IKnowledgeStore {
     branch: string,
   ): CodeGraphRow | null;
   listCodeGraphs(serviceId: string, teamId: string, opts?: ListOpts): CodeGraphRow[];
+  /** 列出 service 下所有团队的未删除仓库（跨团队，供注册页建议用）。 */
+  listAllCodeGraphs(serviceId: string, opts?: ListOpts): CodeGraphRow[];
   countCodeGraphs(serviceId: string, teamId: string, opts?: CountOpts): number;
   updateCodeGraphStatus(serviceId: string, codeGraphId: string, patch: CodeGraphStatusPatch): void;
   deleteCodeGraph(serviceId: string, teamId: string, codeGraphId: string): boolean;

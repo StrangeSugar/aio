@@ -13,7 +13,6 @@ function makeCodeGraphRow(overrides: Partial<CodeGraphRow> = {}): CodeGraphRow {
     branch: "main",
     username: null,
     password: null,
-    webhook_secret: null,
     last_commit_json: null,
     commit_hash: null,
     owner_user_id: null,

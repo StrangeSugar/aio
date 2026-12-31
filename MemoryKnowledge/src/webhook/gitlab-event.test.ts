@@ -6,7 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 
-import { parseGitLabEvent, verifyGitLabToken } from "./gitlab-event.js";
+import {
+  extractGitLabRepoUrl,
+  normalizeRepoUrl,
+  parseGitLabEvent,
+  repoUrlCandidates,
+  verifyGitLabToken,
+} from "./gitlab-event.js";
 
 const SHA = "1234567890abcdef1234567890abcdef12345678";
 
@@ -80,6 +86,51 @@ describe("parseGitLabEvent", () => {
   it("非对象 payload 忽略", () => {
     expect(parseGitLabEvent("Push Hook", null).kind).toBe("ignore");
     expect(parseGitLabEvent("Push Hook", "oops").kind).toBe("ignore");
+  });
+});
+
+describe("extractGitLabRepoUrl", () => {
+  it("优先取 project.git_http_url", () => {
+    expect(
+      extractGitLabRepoUrl({
+        project: {
+          git_http_url: "https://gitlab.example.com/group/repo.git",
+          web_url: "https://gitlab.example.com/group/repo",
+        },
+      }),
+    ).toBe("https://gitlab.example.com/group/repo.git");
+  });
+
+  it("回退 http_url / web_url", () => {
+    expect(extractGitLabRepoUrl({ project: { http_url: "https://g.example.com/a.git" } })).toBe(
+      "https://g.example.com/a.git",
+    );
+    expect(extractGitLabRepoUrl({ project: { web_url: "https://g.example.com/a" } })).toBe(
+      "https://g.example.com/a",
+    );
+  });
+
+  it("缺失或非对象返回 null", () => {
+    expect(extractGitLabRepoUrl({})).toBeNull();
+    expect(extractGitLabRepoUrl({ project: {} })).toBeNull();
+    expect(extractGitLabRepoUrl(null)).toBeNull();
+  });
+});
+
+describe("normalizeRepoUrl / repoUrlCandidates", () => {
+  it("忽略协议主机大小写、默认端口、末尾斜杠与 .git 后缀", () => {
+    expect(normalizeRepoUrl("HTTPS://GitLab.Example.com:443/Group/Repo.git/")).toBe(
+      "https://gitlab.example.com/Group/Repo",
+    );
+    expect(normalizeRepoUrl("https://gitlab.example.com/group/repo")).toBe(
+      "https://gitlab.example.com/group/repo",
+    );
+  });
+
+  it("候选集包含带/不带 .git 的形式", () => {
+    const candidates = repoUrlCandidates("https://gitlab.example.com/group/repo.git");
+    expect(candidates).toContain("https://gitlab.example.com/group/repo.git");
+    expect(candidates).toContain("https://gitlab.example.com/group/repo");
   });
 });
 

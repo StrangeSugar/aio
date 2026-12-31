@@ -28,6 +28,7 @@ import type {
   WikiPageRmResult,
   CodeGraphDetail,
   CodeGraphListResult,
+  CodeGraphRepoOptionListResult,
   CodeGraphSyncResult,
   CodeGraphToolResult,
 } from '../ports/knowledge-client-port.js';
@@ -171,6 +172,10 @@ export class HttpKnowledgeClient implements KnowledgeClientPort {
     return this.post('/v3/code-graph/list', { team_id: teamId, ...opts });
   }
 
+  async codeGraphListAll(): Promise<CodeGraphRepoOptionListResult> {
+    return this.post('/v3/code-graph/list-all', {});
+  }
+
   async codeGraphGet(codeGraphId: string): Promise<CodeGraphDetail> {
     return this.post('/v3/code-graph/get', { code_graph_id: codeGraphId });
   }
@@ -192,16 +197,6 @@ export class HttpKnowledgeClient implements KnowledgeClientPort {
       code_graph_id: codeGraphId,
       branch,
       ...(userId && { user_id: userId }),
-    });
-  }
-
-  async codeGraphSetWebhookSecret(
-    codeGraphId: string,
-    secret: string | null,
-  ): Promise<{ code_graph_id: string; webhook_secret_set: boolean }> {
-    return this.post('/v3/code-graph/webhook-secret', {
-      code_graph_id: codeGraphId,
-      webhook_secret: secret ?? '',
     });
   }
 

@@ -217,14 +217,6 @@ export class CodeGraphService {
   }
 
   /**
-   * 设置 / 清除 GitLab webhook Secret Token（null 或空串 = 关闭该仓库的 webhook 同步）。
-   * 返回 false 表示资产不存在或 service_id 不匹配。
-   */
-  setWebhookSecret(serviceId: string, codeGraphId: string, secret: string | null): boolean {
-    return this.store.setCodeGraphWebhookSecret(serviceId, codeGraphId, secret);
-  }
-
-  /**
    * 切换分支：同一 code_graph_id 上改 branch 并重新全量建图（不删资产）。
    *
    * 顺序（关键）：
@@ -311,6 +303,11 @@ export class CodeGraphService {
 
   list(serviceId: string, teamId: string, opts?: ListOpts): CodeGraphRow[] {
     return this.store.listCodeGraphs(serviceId, teamId, opts);
+  }
+
+  /** 跨团队列出 service 下所有未删除仓库（注册页建议用）。 */
+  listAll(serviceId: string, opts?: ListOpts): CodeGraphRow[] {
+    return this.store.listAllCodeGraphs(serviceId, opts);
   }
 
   count(serviceId: string, teamId: string, opts?: CountOpts): number {

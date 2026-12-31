@@ -410,6 +410,14 @@
   margin-top: 8px;
   margin-bottom: 0;
 }
+/* 仓库说明：文本 + 编辑入口同一行 */
+._codedetail-desc-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  word-break: break-word;
+}
 
 /* ── 代码搜索 / 代码探索 ── */
 ._codedetail-hint {

@@ -212,8 +212,6 @@ export interface KnowledgeAssetListItem {
   stats?: { files: number; nodes: number; edges: number } | null;
   /** 最近一次建图 checkout 到的 HEAD 提交（sha/message/author/committed_at）。 */
   last_commit?: CodeGraphLastCommit | null;
-  /** 是否已配置 GitLab webhook Secret Token（只透传布尔，不含明文）。 */
-  webhook_secret_set?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -273,7 +271,6 @@ async function fetchKsOnlyItems(
       commit_hash: ks.commit_hash,
       stats: ks.stats,
       last_commit: ks.last_commit ?? null,
-      webhook_secret_set: ks.webhook_secret_set ?? false,
       last_sync_at: ks.last_sync_at,
       ks_missing: false,
       created_at: ks.created_at,

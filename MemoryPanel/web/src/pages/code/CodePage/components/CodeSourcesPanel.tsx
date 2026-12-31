@@ -4,7 +4,7 @@
  * Markdown 渲染统一走共享 AssetMarkdown。
  */
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, StatusTip, Table, Text } from 'tea-component';
+import { Alert, AutoComplete, Button, Card, Form, Input, Justify, MetricsBoard, Modal, SearchBox, Segment, StatusTip, Table, Text } from 'tea-component';
 import { ChevronRightIcon, CodeIcon, DeleteIcon, ForkIcon, RefreshIcon, UsergroupIcon, ViewListIcon, ViewModuleIcon } from 'tea-icons-react';
 import { AssetPageHeader } from '@/pages/ResourcePage/components/AssetPageHeader';
 import { formatRepoName, formatShortTime, isValidGitHttpUrl, type StatusFilter, type ViewMode } from './code-constants';
@@ -43,6 +43,7 @@ export default function CodeSourcesPanel() {
     setFormBranch,
     formDescription,
     setFormDescription,
+    repoSuggestions,
     submitting,
     // handlers
     handleRegister,
@@ -347,6 +348,19 @@ export default function CodeSourcesPanel() {
           const validUrl = isValidGitHttpUrl(trimmedRepo);
           // 已输入内容、非 SSH、但又不是合法 http(s) 地址 → 提示格式错误。
           const showUrlError = !!trimmedRepo && !isSsh && !validUrl;
+          const kw = trimmedRepo.toLowerCase();
+          const repoOptions = repoSuggestions
+            .filter(
+              (s) =>
+                !kw ||
+                s.repo_url.toLowerCase().includes(kw) ||
+                (s.repo_name ?? '').toLowerCase().includes(kw),
+            )
+            .map((s) => ({
+              value: s.repo_url,
+              text: s.repo_name && s.repo_name !== s.repo_url ? `${s.repo_name}  ${s.repo_url}` : s.repo_url,
+              tooltip: s.description || undefined,
+            }));
           return (
             <Modal
               visible
@@ -358,12 +372,29 @@ export default function CodeSourcesPanel() {
               <Modal.Body>
                 <Form>
                   <Form.Item label={t('code.register.gitUrl')} required extra={t('code.register.gitUrlExtra')}>
-                    <Input
-                      size="full"
-                      value={formRepo}
-                      onChange={setFormRepo}
-                      placeholder="https://gitlab.example.com/namespace/repo.git"
-                    />
+                    <AutoComplete
+                      options={repoOptions}
+                      keyword={trimmedRepo}
+                      tips={t('code.register.suggestEmpty')}
+                      onChange={(value) => {
+                        const hit = repoSuggestions.find((s) => s.repo_url === value);
+                        setFormRepo(value);
+                        if (hit) {
+                          setFormBranch(hit.branch || 'main');
+                          setFormDescription(hit.description ?? '');
+                        }
+                      }}
+                    >
+                      {(ref) => (
+                        <Input
+                          ref={ref}
+                          size="full"
+                          value={formRepo}
+                          onChange={setFormRepo}
+                          placeholder="https://gitlab.example.com/namespace/repo.git"
+                        />
+                      )}
+                    </AutoComplete>
                   </Form.Item>
                   {isSsh && (
                     <Form.Item>

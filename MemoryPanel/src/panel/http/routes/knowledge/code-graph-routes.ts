@@ -19,6 +19,7 @@ import {
   strArray,
   okEnvelope,
   requireTeamMember,
+  requireCaller,
   requireKnowledgeRead,
   runKs,
   ASSET_TYPE_CODE_GRAPH,
@@ -42,6 +43,15 @@ export function registerKnowledgeCodeGraphRoutes(api: Hono, deps: PanelDeps): vo
       offset: typeof body.offset === 'number' ? body.offset : undefined,
     };
     return runKs(c, () => kc.codeGraphList(teamId, opts));
+  });
+
+  // 跨团队全量已注册仓库（注册页 Git URL 输入 + 建议用）：仅要求有效登录用户，不校验团队归属。
+  api.post('/knowledge/code-graph/list-all', mw, async (c) => {
+    const ctx = buildCtx(c);
+    const gate = await requireCaller(deps, c, ctx);
+    if ('error' in gate) return gate.error;
+    const kc = deps.knowledgeClientFactory(ctx.instanceId);
+    return runKs(c, () => kc.codeGraphListAll());
   });
 
   // C1 create — team 门控；KS create 后自动 build
@@ -130,31 +140,32 @@ export function registerKnowledgeCodeGraphRoutes(api: Hono, deps: PanelDeps): vo
     return runKs(c, () => kc.codeGraphUpdateBranch(cgId, branch, gate.userId));
   });
 
-  // C4c webhook-secret — 设置 / 清除 GitLab Webhook 的每仓库 Secret Token。
-  // 只传布尔回执，KS 侧同样不回传明文；空串 = 关闭该仓库的 webhook 同步。
-  api.post('/knowledge/code-graph/webhook-secret', mw, async (c) => {
+  // C4b2 update-meta — 修改仓库元信息（当前仅仓库说明 description；空串 = 清空）。
+  api.post('/knowledge/code-graph/update-meta', mw, async (c) => {
     const ctx = buildCtx(c);
     const body = await readJson(c);
     const cgId = str(body, 'code_graph_id');
     if (!cgId) return respondControlError(c, 400, 'MISSING_CODE_GRAPH_ID');
+
+    const rawDescription = body.description;
+    if (rawDescription === undefined) {
+      return respondControlError(c, 400, 'MISSING_DESCRIPTION');
+    }
+    if (rawDescription !== null && typeof rawDescription !== 'string') {
+      return respondControlError(c, 400, 'INVALID_DESCRIPTION');
+    }
+    const description = typeof rawDescription === 'string' ? rawDescription.trim() : '';
+    if (description.length > 500) {
+      return respondControlError(c, 400, 'DESCRIPTION_TOO_LONG');
+    }
+
     const gate = await requireKnowledgeRead(deps, c, ctx, cgId, {
       action: 'write',
       allowInFlightCodeOwner: true,
     });
     if ('error' in gate) return gate.error;
-
-    const raw = body.webhook_secret;
-    if (raw !== undefined && raw !== null && typeof raw !== 'string') {
-      return respondControlError(c, 400, 'INVALID_WEBHOOK_SECRET');
-    }
-    const secret = typeof raw === 'string' ? raw.trim() : '';
-    // 与服务端一致：8~200 位可打印 ASCII，不含空白
-    if (secret !== '' && (secret.length < 8 || secret.length > 200 || !/^[\x21-\x7E]+$/.test(secret))) {
-      return respondControlError(c, 400, 'INVALID_WEBHOOK_SECRET');
-    }
-
     const kc = deps.knowledgeClientFactory(ctx.instanceId);
-    return runKs(c, () => kc.codeGraphSetWebhookSecret(cgId, secret === '' ? null : secret));
+    return runKs(c, () => kc.codeGraphUpdateMeta(cgId, { description: description || null }));
   });
 
   // C5 delete — 删 KS 侧资源（不再通过 MemoryProxy 级联删除）

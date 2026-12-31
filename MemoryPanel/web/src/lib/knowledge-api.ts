@@ -111,11 +111,17 @@ export interface CodeGraphDetail {
   stats: { files: number; nodes: number; edges: number } | null;
   /** 最近一次建图 checkout 到的 HEAD 提交。 */
   last_commit?: CodeGraphLastCommit | null;
-  /** 是否已配置 GitLab webhook Secret Token（后端只回布尔，不回传明文）。 */
-  webhook_secret_set?: boolean;
   last_sync_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** 跨团队已注册仓库建议项（注册页 Git URL 输入 + 建议用）。 */
+export interface CodeGraphRepoOption {
+  repo_url: string;
+  repo_name: string;
+  branch: string;
+  description: string | null;
 }
 
 // ---- 兼容旧类型（平滑过渡） ----
@@ -199,8 +205,6 @@ export interface KnowledgeAssetItem {
   stats?: { files: number; nodes: number; edges: number } | null;
   /** 最近一次建图 checkout 到的 HEAD 提交。 */
   last_commit?: CodeGraphLastCommit | null;
-  /** 是否已配置 GitLab webhook Secret Token（后端只回布尔）。 */
-  webhook_secret_set?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -241,7 +245,6 @@ function assetItemToCode(item: KnowledgeAssetItem): CodeGraphDetail {
     owner_user_id: item.owner_user_id,
     stats: item.stats ?? null,
     last_commit: item.last_commit ?? null,
-    webhook_secret_set: item.webhook_secret_set ?? false,
     last_sync_at: item.last_sync_at ?? null,
     created_at: item.created_at ?? '',
     updated_at: item.updated_at ?? '',
@@ -430,6 +433,12 @@ export const knowledgeApi = {
       return items.map(assetItemToCode);
     },
 
+    /** 系统内所有已注册仓库（跨团队，按 repo_url 去重取第一条），供注册页建议 */
+    listAll: async (): Promise<CodeGraphRepoOption[]> => {
+      const d = await panelPost<{ items: CodeGraphRepoOption[]; total: number }>('/code-graph/list-all', {});
+      return d.items ?? [];
+    },
+
     /** code ready 后登记 meta（create 时不写 meta） */
     registerMeta: (teamId: string, codeGraphId: string): Promise<void> =>
       panelPost('/code-graph/register-meta', { team_id: teamId, code_graph_id: codeGraphId }),
@@ -449,12 +458,12 @@ export const knowledgeApi = {
     updateBranch: (codeGraphId: string, branch: string): Promise<CodeGraphDetail> =>
       panelPost('/code-graph/update-branch', { code_graph_id: codeGraphId, branch }),
 
-    /** 设置 / 清除 GitLab webhook Secret Token（空串 = 关闭该仓库的 webhook 同步）。 */
-    setWebhookSecret: (
+    /** 修改仓库说明（空串 / null 表示清空，最多 500 字）。 */
+    updateMeta: (
       codeGraphId: string,
-      secret: string,
-    ): Promise<{ code_graph_id: string; webhook_secret_set: boolean }> =>
-      panelPost('/code-graph/webhook-secret', { code_graph_id: codeGraphId, webhook_secret: secret }),
+      patch: { description?: string | null },
+    ): Promise<CodeGraphDetail> =>
+      panelPost('/code-graph/update-meta', { code_graph_id: codeGraphId, ...patch }),
 
     /** 代码搜索（返回 { text, isError } 文本块） */
     search: (codeGraphId: string, query: string, kind?: string, limit?: number): Promise<{ text: string; isError: boolean }> =>

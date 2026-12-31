@@ -143,8 +143,6 @@ export interface CodeGraphDetail {
   stats: { files: number; nodes: number; edges: number } | null;
   /** 最近一次建图 checkout 到的 HEAD 提交（老数据可能为 null）。 */
   last_commit?: CodeGraphLastCommit | null;
-  /** 是否已配置 GitLab webhook Secret Token（只回布尔，不回传明文）。 */
-  webhook_secret_set?: boolean;
   last_sync_at: string | null;
   created_at: string;
   updated_at: string;
@@ -152,6 +150,19 @@ export interface CodeGraphDetail {
 
 export interface CodeGraphListResult {
   items: CodeGraphDetail[];
+  total: number;
+}
+
+/** 已注册仓库的轻量建议项（注册页 Git URL 输入 + 建议用）。 */
+export interface CodeGraphRepoOption {
+  repo_url: string;
+  repo_name: string;
+  branch: string;
+  description: string | null;
+}
+
+export interface CodeGraphRepoOptionListResult {
+  items: CodeGraphRepoOption[];
   total: number;
 }
 
@@ -195,16 +206,13 @@ export interface KnowledgeClientPort {
   // Code-Graph（create/list 带 IdFields；get/sync/delete/查询 仅资产 id 寻址）
   codeGraphCreate(teamId: string, repoUrl: string, branch?: string, userId?: string, repoName?: string, username?: string, password?: string, description?: string): Promise<CodeGraphDetail>;
   codeGraphList(teamId: string, opts?: { status?: string; limit?: number; offset?: number }): Promise<CodeGraphListResult>;
+  /** 跨团队列出 service 下所有已注册仓库（按 repo_url 去重取第一条），供注册页建议。 */
+  codeGraphListAll(): Promise<CodeGraphRepoOptionListResult>;
   codeGraphGet(codeGraphId: string): Promise<CodeGraphDetail>;
   codeGraphSync(codeGraphId: string): Promise<CodeGraphSyncResult>;
   codeGraphDelete(codeGraphIds: string[]): Promise<BatchDeleteResult>;
   codeGraphUpdateMeta(codeGraphId: string, patch: { repo_name?: string; summary?: string | null; description?: string | null }): Promise<CodeGraphDetail>;
   /** 切换分支：同一 code_graph_id 改 branch 并重新 clone + 全量建图。 */
   codeGraphUpdateBranch(codeGraphId: string, branch: string, userId?: string): Promise<CodeGraphDetail>;
-  /** 设置 / 清除 GitLab webhook Secret Token（null 或空串 = 关闭 webhook 同步）。 */
-  codeGraphSetWebhookSecret(
-    codeGraphId: string,
-    secret: string | null,
-  ): Promise<{ code_graph_id: string; webhook_secret_set: boolean }>;
   codeGraphQuery(codeGraphId: string, tool: string, params: Record<string, unknown>): Promise<CodeGraphToolResult>;
 }

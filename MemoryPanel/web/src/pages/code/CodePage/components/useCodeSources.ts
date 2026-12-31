@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { knowledgeApi, type CodeGraphDetail } from '@/lib/knowledge-api';
+import { knowledgeApi, type CodeGraphDetail, type CodeGraphRepoOption } from '@/lib/knowledge-api';
 import { useTeams } from '@/services';
 import { readAuth } from '@/components/LoginGate';
 import { tea } from '@/lib/tea-bridge';
@@ -36,16 +36,32 @@ export function useCodeSources() {
   const [formBranch, setFormBranch] = useState('main');
   const [formDescription, setFormDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // 注册弹窗 Git URL 建议：系统内所有已注册仓库（跨团队，按 repo_url 去重）
+  const [repoSuggestions, setRepoSuggestions] = useState<CodeGraphRepoOption[]>([]);
+
+  const fetchRepoSuggestions = useCallback(async () => {
+    try {
+      const items = await knowledgeApi.code.listAll();
+      setRepoSuggestions(Array.isArray(items) ? items : []);
+    } catch {
+      // 建议加载失败不阻塞手工输入与注册
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!showRegister) return;
+    void fetchRepoSuggestions();
+  }, [showRegister, fetchRepoSuggestions]);
 
   // 切换分支弹窗：branchTargetId 为空表示关闭
   const [branchTargetId, setBranchTargetId] = useState('');
   const [formNewBranch, setFormNewBranch] = useState('');
   const [switchingBranch, setSwitchingBranch] = useState(false);
 
-  // GitLab webhook Token 弹窗
-  const [webhookOpen, setWebhookOpen] = useState(false);
-  const [webhookSecret, setWebhookSecret] = useState('');
-  const [savingWebhook, setSavingWebhook] = useState(false);
+  // 仓库说明编辑弹窗
+  const [descOpen, setDescOpen] = useState(false);
+  const [formDescEdit, setFormDescEdit] = useState('');
+  const [savingDesc, setSavingDesc] = useState(false);
 
   const { activeTeamId, activeTeam } = useTeams();
   const currentUser = readAuth()?.user_id ?? '';
@@ -338,42 +354,42 @@ export function useCodeSources() {
     }
   };
 
-  // ── GitLab webhook Token ──
+  // ── 仓库说明编辑 ──
 
-  const openWebhookModal = () => {
-    setWebhookSecret('');
-    setWebhookOpen(true);
+  const openDescModal = () => {
+    const current = displaySources.find((s) => s.code_graph_id === selectedCgId);
+    setFormDescEdit(current?.description ?? '');
+    setDescOpen(true);
   };
 
-  const closeWebhookModal = () => {
-    if (savingWebhook) return;
-    setWebhookOpen(false);
-    setWebhookSecret('');
+  const closeDescModal = () => {
+    if (savingDesc) return;
+    setDescOpen(false);
+    setFormDescEdit('');
   };
 
-  /** 就地更新详情/在途列表里的 webhook 配置标记，避免整表重新拉取导致详情闪烁。 */
-  const patchWebhookFlag = (cgId: string, configured: boolean) => {
-    const patch = (list: CodeGraphDetail[]) =>
-      list.map((s) => (s.code_graph_id === cgId ? { ...s, webhook_secret_set: configured } : s));
-    setSources(patch);
-    setInFlight(patch);
-  };
-
-  /** 保存（secret 非空）或清除（空串）webhook Secret Token。 */
-  const handleSaveWebhookSecret = async (secret: string) => {
+  const handleSaveDescription = async () => {
     const cgId = selectedCgId;
     if (!cgId) return;
-    setSavingWebhook(true);
+    const value = formDescEdit.trim();
+    if (value.length > 500) {
+      tea.notify.error(t('code.descEdit.tooLong'));
+      return;
+    }
+    setSavingDesc(true);
     try {
-      const res = await knowledgeApi.code.setWebhookSecret(cgId, secret);
-      patchWebhookFlag(cgId, res.webhook_secret_set);
-      setWebhookOpen(false);
-      setWebhookSecret('');
-      tea.notify.success(secret ? t('code.webhook.saved') : t('code.webhook.cleared'));
+      const detail = await knowledgeApi.code.updateMeta(cgId, { description: value || null });
+      const patch = (list: CodeGraphDetail[]) =>
+        list.map((s) => (s.code_graph_id === cgId ? detail : s));
+      setSources(patch);
+      setInFlight(patch);
+      setDescOpen(false);
+      setFormDescEdit('');
+      tea.notify.success(t('code.descEdit.saved'));
     } catch (e: any) {
       tea.notify.error(e);
     } finally {
-      setSavingWebhook(false);
+      setSavingDesc(false);
     }
   };
 
@@ -448,6 +464,7 @@ export function useCodeSources() {
     setFormBranch,
     formDescription,
     setFormDescription,
+    repoSuggestions,
     submitting,
     setSubmitting,
     // branch switch
@@ -459,14 +476,14 @@ export function useCodeSources() {
     openBranchModal,
     closeBranchModal,
     handleChangeBranch,
-    // gitlab webhook
-    webhookOpen,
-    webhookSecret,
-    setWebhookSecret,
-    savingWebhook,
-    openWebhookModal,
-    closeWebhookModal,
-    handleSaveWebhookSecret,
+    // 仓库说明编辑
+    descOpen,
+    formDescEdit,
+    setFormDescEdit,
+    savingDesc,
+    openDescModal,
+    closeDescModal,
+    handleSaveDescription,
     // detail
     searchQuery,
     setSearchQuery,

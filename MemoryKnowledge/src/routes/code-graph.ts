@@ -121,9 +121,6 @@ function isValidGitBranchName(branch: string): boolean {
   return true;
 }
 
-/** GitLab webhook Secret Token：8~200 位可打印 ASCII（不含空白），避免把空格/换行写进 HTTP 头。 */
-const WEBHOOK_SECRET_RE = /^[\x21-\x7E]{8,200}$/;
-
 /** Validate query params against spec whitelist + defaults. Returns toolParams or error string. */
 function buildToolParams(
   action: string,
@@ -262,6 +259,39 @@ export function createCodeGraphRoutes(deps: CodeGraphRouteDeps): Hono {
     return c.json(wrapOk({ items: items.map(toCodeGraphDetail), total }));
   });
 
+  // 跨团队全量已注册仓库（Panel 注册页「输入 + 建议」用）：按 service_id 收敛，不要求 team_id。
+  // 同一 repo_url 去重（保留 updated_at DESC 顺序的第一条，分支/说明也取第一条）。
+  app.post("/list-all", async (c) => {
+    const serviceId = c.req.header("x-tdai-service-id");
+    if (!isValidIdSegment(serviceId)) return c.json(wrapError(400, "x-tdai-service-id header is required"), 400);
+    let body: Record<string, unknown> = {};
+    try {
+      body = await c.req.json<Record<string, unknown>>();
+    } catch {
+      body = {};
+    }
+    const limit = typeof body.limit === "number" ? body.limit : undefined;
+    const rows = cgService.listAll(serviceId, limit !== undefined ? { limit } : undefined);
+    const seen = new Set<string>();
+    const items: Array<{
+      repo_url: string;
+      repo_name: string;
+      branch: string;
+      description: string | null;
+    }> = [];
+    for (const row of rows) {
+      if (seen.has(row.repo_url)) continue;
+      seen.add(row.repo_url);
+      items.push({
+        repo_url: row.repo_url,
+        repo_name: row.repo_name,
+        branch: row.branch,
+        description: row.description ?? null,
+      });
+    }
+    return c.json(wrapOk({ items, total: items.length }));
+  });
+
   app.post("/get", async (c) => {
     const body = await c.req.json<Record<string, unknown>>();
     const serviceId = c.req.header("x-tdai-service-id");
@@ -303,32 +333,6 @@ export function createCodeGraphRoutes(deps: CodeGraphRouteDeps): Hono {
     const updated = cgService.updateMeta(serviceId, cgId, patch);
     if (!updated) return c.json(wrapError(404, "code graph not found"), 404);
     return c.json(wrapOk(toCodeGraphDetail(updated)));
-  });
-
-  // 配置 GitLab webhook 的每仓库 Secret Token（空串 / null = 关闭该仓库的 webhook 同步）。
-  // 只存不回：详情接口仅返回 webhook_secret_set 布尔值。
-  app.post("/webhook-secret", async (c) => {
-    const body = await c.req.json<Record<string, unknown>>();
-    const serviceId = c.req.header("x-tdai-service-id");
-    if (!isValidIdSegment(serviceId)) return c.json(wrapError(400, "x-tdai-service-id header is required"), 400);
-    const cgId = body.code_graph_id;
-    if (!isValidIdSegment(cgId)) return c.json(wrapError(400, "code_graph_id is required"), 400);
-
-    const raw = body.webhook_secret;
-    if (raw !== undefined && raw !== null && typeof raw !== "string") {
-      return c.json(wrapError(400, "webhook_secret must be a string"), 400);
-    }
-    const secret = typeof raw === "string" ? raw.trim() : "";
-    if (secret !== "" && !WEBHOOK_SECRET_RE.test(secret)) {
-      return c.json(
-        wrapError(400, "webhook_secret must be 8-200 printable ASCII characters without whitespace"),
-        400,
-      );
-    }
-
-    const ok = cgService.setWebhookSecret(serviceId, cgId, secret === "" ? null : secret);
-    if (!ok) return c.json(wrapError(404, "code graph not found"), 404);
-    return c.json(wrapOk({ code_graph_id: cgId, webhook_secret_set: secret !== "" }));
   });
 
   // 切换分支：同一 code_graph_id 改 branch + 重新全量 clone/索引（不删资产）。

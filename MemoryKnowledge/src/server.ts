@@ -102,10 +102,14 @@ export function createApp() {
     config: knowledgeModule.autoSyncConfig,
   }));
 
-  // webhook — GitLab 推送触发单仓库同步（每仓库独立 Secret Token）
+  // webhook — GitLab 推送触发所有匹配仓库同步（全局固定 Secret Token + 仓库地址/分支匹配）
+  if (!config.webhookToken) {
+    log.warn("GITLAB_WEBHOOK_TOKEN is not configured; all GitLab webhook requests will be rejected");
+  }
   api.route("/", createWebhookRoutes({
     store: knowledgeModule.store,
     cgService: knowledgeModule.cgService,
+    token: config.webhookToken,
   }));
 
   app.route(config.apiPrefix, api);

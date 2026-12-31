@@ -160,8 +160,6 @@ export function migrate(_db: Db, raw: Database.Database): void {
   addColumnIfMissing(raw, "knowledge_code_graph", "description", "TEXT");
   addColumnIfMissing(raw, "knowledge_code_graph", "username", "TEXT");
   addColumnIfMissing(raw, "knowledge_code_graph", "password", "TEXT");
-  // GitLab webhook 的每仓库 Secret Token；为空表示未开启 webhook 同步。
-  addColumnIfMissing(raw, "knowledge_code_graph", "webhook_secret", "TEXT");
   // 最近一次建图时的 HEAD 提交（sha/message/author/committed_at 的 JSON）。
   addColumnIfMissing(raw, "knowledge_code_graph", "last_commit_json", "TEXT");
   addColumnIfMissing(raw, "knowledge_wiki", "service_url", "TEXT");

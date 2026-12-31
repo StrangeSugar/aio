@@ -75,6 +75,10 @@ KNOWLEDGE_PUBLIC_BASE_URL=http://your-server-ip:8424/v3
 # 私有 Git 仓库鉴权（可选，全局默认；未配置时回退已有仓库的旧凭据）
 GIT_USERNAME=your-git-username
 GIT_PASSWORD=your-git-token   # 可填 Access Token
+
+# GitLab Webhook 固定 Secret Token（全局统一，所有仓库共用）
+# GitLab 项目配置一条 webhook：URL = http://your-server-ip/v3/webhook/gitlab，Secret token 填此值
+GITLAB_WEBHOOK_TOKEN=your-fixed-webhook-token
 ```
 
 ### 2. 启动全部服务
